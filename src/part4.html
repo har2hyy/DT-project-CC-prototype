@@ -1,0 +1,518 @@
+<script>
+/* ============================================================
+   SHARED RENDER BITS
+   ============================================================ */
+function why(txt){ return `<div class="why"><span>&#9432;</span><div>${txt}</div></div>`; }
+function tagEl(t){ return `<span class="tag t-${t}">${t}</span>`; }
+function audChips(){ return `<span class="aud a1">UG 1</span><span class="aud a2">UG 2</span>
+  <span class="aud a3">UG 3</span><span class="aud a4">UG 4+</span><span class="aud a5">PG</span>
+  <span class="aud a6">Faculty</span><span class="aud a7">Staff</span>`; }
+
+function evCard(e){
+  const l=visibleLessons(e), c=C(e.club);
+  const marks=[
+    l?`<span style="color:var(--teal)">Lessons &rarr;</span>`
+      :(isPast(e)?`<span class="mut">No lessons recorded</span>`:`<span style="color:var(--green)">Upcoming</span>`),
+    e.handover?`<span style="color:var(--violet)">Junior-led event</span>`:""
+  ].filter(Boolean).join(`<span class="mut"> &middot; </span>`);
+  return `<div class="evcard" onclick="go('event','${e.id}')">
+    <div class="po" style="background:linear-gradient(150deg,${c.color},#15202a)">
+      <div class="po-in">
+        <div class="ti">${esc(e.name)}</div>
+        <div class="dt">${fshort(e.start)} &middot; ${esc(c.short)}</div>
+      </div>
+    </div>
+    <div class="bd"><div class="xs" style="font-weight:700">${marks}</div></div>
+  </div>`;
+}
+
+function firstBreak(l){ return (l && !l.nothingBroke && l.broke && l.broke.length) ? l.broke[0] : null; }
+
+function heldBlock(e){
+  if(!e.held) return "";
+  const prev=e.repeatOf?ev(e.repeatOf):null;
+  const col=e.held.verdict==="Yes"?"var(--green)":(e.held.verdict==="No"?"var(--red)":"var(--amber)");
+  return `<div class="lsn" style="border-color:${col}">
+    <div class="hd">DID IT HOLD? &mdash; <span style="color:${col}">${esc(e.held.verdict).toUpperCase()}</span></div>
+    ${prev?`<div class="xs mut" style="margin-bottom:6px">Against what ${esc(prev.name)} said to do differently${e.declDifferently?", and the answer given at declaration":""}.</div>`:""}
+    ${e.declDifferently?`<div class="sm" style="margin-bottom:6px"><b>Planned:</b> ${esc(e.declDifferently)}</div>`:""}
+    ${e.held.note?`<div class="sm"><b>What happened:</b> ${esc(e.held.note)}</div>`:""}
+  </div>`;
+}
+
+function lessonsBlock(e,opts){
+  opts=opts||{};
+  const l=visibleLessons(e);
+  if(!l){
+    if(e.lessons) return `<div class="banner amber"><div class="bt">Lessons are club-only</div>
+      <div class="sm">${esc(C(e.club).name)} marked this event's lessons visible to their own coordinators and members only.</div></div>`;
+    if(!isPast(e)) return "";
+    return `<div class="banner red"><div class="bt">No lessons recorded</div>
+      <div class="sm">This event finished without a lessons entry. Under the proposed rule the post-event report cannot be submitted without one.</div></div>`;
+  }
+  const who=P(l.filledBy);
+  return `
+  <div class="card">
+    <div class="spread" style="margin-bottom:14px">
+      <h3>Lessons</h3>
+      <div class="xs" style="color:${l.visibility==='public'?'var(--teal)':'var(--mut)'};font-weight:700">
+        ${l.visibility==='public'?'Public':'Club-only'}${l.backfilled?' &middot; back-filled':''}</div>
+    </div>
+    <div class="xs mut" style="margin:-6px 0 16px">Filled by ${esc(who.name)} on ${fdate(l.filledOn)} · took ${l.minutes} min</div>
+
+    ${heldBlock(e)}
+
+    <div class="lsn good"><div class="hd">WHAT WORKED</div><ul>${l.worked.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+
+    ${l.nothingBroke?`<div class="lsn" style="border-color:var(--mut)">
+      <div class="hd">WHAT BROKE</div>
+      <div class="mut">Nothing broke this time \u2014 recorded deliberately, not skipped.</div></div>`
+     :`<div class="lsn bad"><div class="hd">WHAT BROKE</div><ul>${l.broke.map(b=>
+      `<li>${tagEl(b.tag)} ${esc(b.text)}</li>`).join("")}</ul></div>`}
+
+    <div class="lsn diff"><div class="hd">WHAT WE'D DO DIFFERENTLY</div><div>${esc(l.different)}</div></div>
+
+    <div class="lsn call"><div class="hd">WHO THE NEXT ORGANISER SHOULD CALL</div><ul>${l.call.map(c=>
+      `<li><b>${esc(c.role)}</b> <span class="mut">— ${esc(c.why)}</span></li>`).join("")}</ul>
+      <div class="xs mut" style="margin-top:6px">Roles, not personal numbers — so the entry survives the person leaving.</div></div>
+
+    ${l.shadowLine?`<div class="lsn" style="border-color:var(--violet)">
+      <div class="hd">SHADOW'S LINE — ${esc(P(l.shadowLine.by).name).toUpperCase()}</div>
+      <div>${esc(l.shadowLine.text)}</div></div>`:""}
+
+    ${opts.why?why(`<b>Why this exists.</b> Whatever a required form asks for gets recorded, and nothing else does — the current CC report has no place for lessons. In the retrieval test a coordinator found last year's budget, rules and report in 1–6 minutes, and <b>found no written lessons at all</b>.`):""}
+  </div>`;
+}
+
+function bottleneckCard(e,b,i){
+  const by=P(b.by);
+  const canComment = me().role.indexOf("Advisor")>=0 || me().role==="Coordinator";
+  return `<div class="card" style="border-color:${b.open?'rgba(255,193,7,.35)':'var(--line)'}">
+    <div class="cmt">
+      <div class="av" style="background:${by.color}">${by.init}</div>
+      <div class="bx">
+        <div class="mt">${esc(by.name)} · ${esc(by.year)} · ${fdate(b.on)} ${ftime(b.on)} ${tagEl(b.tag)}
+          ${b.open?`<span class="chip amber" style="margin-left:4px">Open</span>`:`<span class="chip green" style="margin-left:4px">Answered</span>`}</div>
+        <div class="bb">${esc(b.text)}</div>
+      </div>
+    </div>
+    <div style="padding-left:43px">
+      ${(b.comments||[]).map(c=>{const p=P(c.by);return `
+        <div class="cmt senior">
+          <div class="av" style="background:${p.color}">${p.init}</div>
+          <div class="bx"><div class="mt">${esc(p.name)} · ${esc(p.role)} · ${fdate(c.on)}</div>
+          <div class="bb">${esc(c.text)}</div></div>
+        </div>`}).join("")}
+      ${canComment?`
+        <div class="row" style="align-items:stretch;gap:8px;margin-top:4px">
+          <input class="inp" id="bc_${b.id}" placeholder="Reply as ${esc(me().name)} — seniors and ex-coordinators see these">
+          <button class="btn" onclick="addComment('${e.id}','${b.id}')">Reply</button>
+        </div>`:`<div class="xs mut">Only coordinators, seniors and ex-coordinators can reply.</div>`}
+    </div>
+  </div>`;
+}
+function addComment(eid,bid){
+  const e=ev(eid); const b=e.bottlenecks.find(x=>x.id===bid);
+  const inp=$("bc_"+bid); const txt=(inp.value||"").trim();
+  if(!txt){ inp.classList.add("bad"); toast("Write a reply first"); return; }
+  b.comments.push({by:ME,on:new Date().toISOString(),text:txt});
+  b.open=false;
+  toast("Reply posted — "+P(b.by).name+" is notified");
+  render();
+}
+
+/* ============================================================
+   VIEWS
+   ============================================================ */
+function vHome(){
+  const up=EVENTS.filter(e=>!isPast(e)).sort((a,b)=>d(a.start)-d(b.start));
+  const pa=EVENTS.filter(isPast).sort((a,b)=>d(b.start)-d(a.start));
+  const mix=[...up.slice(0,4),...pa.slice(0,8)];
+  return `
+  <div class="hero" onclick="go('events')">
+    <div class="hero-in">
+      <h2>Unrestricted Fun!</h2>
+      <div class="sm">Join in on fun events.</div>
+    </div>
+  </div>
+
+  <div class="spread" style="margin:26px 0 12px">
+    <h2>Upcoming &amp; Recent Events</h2>
+    <span class="sm" style="color:var(--teal);cursor:pointer;font-weight:700" onclick="go('events')">View All &rsaquo;</span>
+  </div>
+  <div class="grid g3">${mix.map(evCard).join("")}</div>
+
+  <div class="spread" style="margin:30px 0 12px">
+    <h2>Lessons from past events</h2>
+    <span class="sm" style="color:var(--teal);cursor:pointer;font-weight:700" onclick="go('calendar')">Open the calendar &rsaquo;</span>
+  </div>
+  <div class="card">
+    <div class="sm mut">Every completed event now carries what worked, what broke and who to call next time.
+    Anyone can read the public ones.</div>
+    <div style="margin-top:10px"><button class="btn ghost sm" onclick="go('calendar')">See past events and their lessons</button></div>
+    <div class="grid g3" style="margin-top:14px">
+      ${pa.filter(e=>visibleLessons(e)).slice(0,3).map(e=>`
+        <div class="card" style="margin:0;cursor:pointer;background:rgba(145,158,171,.06);box-shadow:none" onclick="go('event','${e.id}')">
+          <div style="font-weight:700;font-size:14px">${esc(e.name)}</div>
+          <div class="xs mut" style="margin-bottom:8px">${esc(C(e.club).short)} &middot; ${fshort(e.start)}</div>
+          ${(()=>{const b=firstBreak(e.lessons);
+          return b?`<div class="sm">${tagEl(b.tag)} ${esc(b.text.slice(0,90))}&hellip;</div>`
+                  :`<div class="sm mut">Nothing broke \u2014 see what worked.</div>`;})()}
+        </div>`).join("")}
+    </div>
+  </div>
+  `;
+}
+
+/* ---- the club's own dashboard: lives under MANAGE, not on the site home ---- */
+function vClubHome(){
+  const c=C(me().club);
+  const mine=myClubEvents();
+  const past=mine.filter(isPast).sort((a,b)=>d(b.start)-d(a.start));
+  const up=mine.filter(e=>!isPast(e)).sort((a,b)=>d(a.start)-d(b.start));
+  const withL=past.filter(e=>e.lessons).length;
+  const ob=openBottleneckCount();
+  const nextUp=up[0];
+  const prior = nextUp ? EVENTS.filter(e=>e.series===nextUp.series&&isPast(e)&&e.lessons)
+      .sort((a,b)=>d(b.start)-d(a.start))[0] : null;
+  const shadows = mine.filter(e=>!isPast(e)&&!e.shadow).length;
+  const checks = mine.filter(e=>e.held);
+  const heldYes = checks.filter(e=>e.held.verdict==="Yes").length;
+
+  return `
+  <h1>${esc(c.name)}</h1>
+  <div class="sm mut" style="margin:4px 0 20px">Your club's own page. Signed in as ${esc(me().name)} &middot; ${esc(me().role)}.</div>
+
+  <div class="grid g3">
+    <div class="stat"><div class="v">${past.length}</div><div class="l">PAST EVENTS ON RECORD</div></div>
+    <div class="stat"><div class="v" style="color:${withL===past.length?'var(--teal)':'var(--amber)'}">${withL}/${past.length}</div><div class="l">WITH LESSONS WRITTEN</div></div>
+    <div class="stat"><div class="v" style="color:${ob?'var(--amber)':'var(--txt)'}">${ob}</div><div class="l">OPEN BOTTLENECKS</div></div>
+    ${checks.length?`<div class="stat"><div class="v">${heldYes} of ${checks.length}</div><div class="l">CHANGES THAT HELD</div></div>`:""}
+  </div>
+  ${checks.length?`<div class="card" style="margin-top:16px">
+    <div class="sect" style="margin:0 0 10px">DID IT HOLD?</div>
+    ${checks.sort((a,b)=>d(b.start)-d(a.start)).map(e=>{
+      const col=e.held.verdict==="Yes"?"var(--green)":(e.held.verdict==="No"?"var(--red)":"var(--amber)");
+      return `<div class="spread" style="padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="go('event','${e.id}')">
+        <div style="flex:1;min-width:200px"><b>${esc(e.name)}</b>
+          <div class="xs mut">${esc(e.held.note.slice(0,110))}${e.held.note.length>110?"\u2026":""}</div></div>
+        <span style="color:${col};font-weight:700;font-size:13px">${esc(e.held.verdict)}</span>
+      </div>`;}).join("")}
+    ${why(`<b>Why this exists.</b> The project promises recurring failures are <b>anticipated instead of rediscovered</b>. This is the measurement of that claim \u2014 whether last year's fix actually held.`)}
+  </div>`:""}
+
+  ${nextUp?`
+  <div class="sect">NEXT UP</div>
+  <div class="card">
+    <div class="spread">
+      <div>
+        <h3>${esc(nextUp.name)}</h3>
+        <div class="sm mut">${fdate(nextUp.start)} &middot; ${esc(nextUp.venue)} &middot; ${esc(nextUp.code)}</div>
+      </div>
+      <button class="btn ghost sm" onclick="go('manageevent','${nextUp.id}')">Open</button>
+    </div>
+    ${prior?`
+    <div class="banner teal" style="margin-top:14px">
+      <div class="bt">You ran this before &mdash; ${fshort(prior.start)}</div>
+      <div class="sm">${(()=>{const b=firstBreak(prior.lessons);
+        return b?esc(b.text):esc(prior.lessons.different);})()}</div>
+      <div style="margin-top:10px"><button class="btn sm" onclick="go('event','${prior.id}')">Read all lessons from ${esc(prior.name)}</button></div>
+    </div>`:""}
+  </div>`:""}
+
+  ${ob?`
+  <div class="sect">SOMEONE IS STUCK</div>
+  ${EVENTS.filter(e=>e.club===me().club).flatMap(e=>(e.bottlenecks||[]).filter(b=>b.open).map(b=>`
+    <div class="card" style="border-color:rgba(255,193,7,.35)">
+      <div class="spread">
+        <div style="flex:1;min-width:200px">
+          <div class="xs mut">${esc(P(b.by).name)} &middot; ${esc(e.name)} ${tagEl(b.tag)}</div>
+          <div class="sm" style="margin-top:5px">${esc(b.text.slice(0,150))}${b.text.length>150?"\u2026":""}</div>
+        </div>
+        <button class="btn ghost sm" onclick="go('manageevent','${e.id}')">Reply</button>
+      </div>
+    </div>`)).join("")}
+  ${why(`<b>Why this exists.</b> Seniors said juniors reached out less than needed and they couldn't see the exact problem. Help arrives after failure. This puts the problem where a senior will trip over it.`)}
+  `:""}
+
+  ${(past.length-withL)||shadows?`
+  <div class="sect">OUTSTANDING</div>
+  <div class="card">
+    ${past.filter(e=>!e.lessons).map(e=>`
+      <div class="spread" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <div><b>${esc(e.name)}</b> <span class="xs mut">&mdash; report filed without lessons</span></div>
+        <button class="btn sm" onclick="go('report','${e.id}')">Fill lessons</button>
+      </div>`).join("")}
+    ${mine.filter(e=>!isPast(e)&&!e.shadow).map(e=>`
+      <div class="spread" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <div><b>${esc(e.name)}</b> <span class="xs mut">&mdash; no UG2 shadow named</span></div>
+        <button class="btn ghost sm" onclick="go('manageevent','${e.id}')">Open</button>
+      </div>`).join("")}
+  </div>`:""}
+
+  <div class="sect">CLUB DETAILS</div>
+  <div class="card">
+    <div class="fld"><label class="f">NAME</label><input class="inp" readonly value="${esc(c.name)}"></div>
+    <div class="fld"><label class="f">TAGLINE</label><input class="inp" readonly value="${esc(c.tag||"")}"></div>
+    <div class="sm mut">Description, socials and logo live here on the real site &mdash; unchanged by this concept.</div>
+  </div>
+
+  <div class="sect">RECENT EVENTS</div>
+  <div class="grid g3">${past.slice(0,6).map(evCard).join("")}</div>
+  `;
+}
+
+function vEvents(){
+  const q=(DRAFT.evq||"").toLowerCase();
+  const fc=DRAFT.evclub||"all";
+  let list=EVENTS.filter(e=>(fc==="all"||e.club===fc));
+  if(q) list=list.filter(e=>(e.name+" "+e.desc+" "+C(e.club).name).toLowerCase().includes(q));
+  const up=list.filter(e=>!isPast(e)).sort((a,b)=>d(a.start)-d(b.start));
+  const pa=list.filter(isPast).sort((a,b)=>d(b.start)-d(a.start));
+  return `
+  <h1>Events</h1>
+  <div class="card" style="margin-top:14px">
+    <div class="srch"><span class="mut">&#128269;</span>
+      <input placeholder="Search by name" value="${esc(DRAFT.evq||"")}"
+        oninput="DRAFT.evq=this.value;renderKeep(this)"></div>
+    <div style="height:10px"></div>
+    <select class="inp" onchange="DRAFT.evclub=this.value;render()">
+      <option value="all">Filter by Club/Student Body</option>
+      ${Object.values(CLUBS).map(c=>`<option value="${c.id}" ${fc===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
+    </select>
+  </div>
+  <div class="dhead">Upcoming Events</div>
+  ${up.length?`<div class="grid g3">${up.map(evCard).join("")}</div>`:`<div class="empty">Nothing upcoming.</div>`}
+  <div class="dhead">Completed Events</div>
+  ${pa.length?`<div class="grid g3">${pa.map(evCard).join("")}</div>`:`<div class="empty">Nothing found.</div>`}
+  `;
+}
+
+function vEvent(id){
+  const e=ev(id); if(!e) return `<div class="empty">Event not found.</div>`;
+  const c=C(e.club);
+  const prior=EVENTS.filter(x=>x.series===e.series&&x.id!==e.id&&isPast(x)&&x.lessons)
+    .sort((a,b)=>d(b.start)-d(a.start));
+  return `
+  <div class="crumb" onclick="go('events')">&#8592; All events</div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr);gap:18px">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="po" style="height:190px;background:linear-gradient(150deg,${c.color},#15202a)">
+        <div class="po-in"><div style="font-weight:800;font-size:22px">${esc(e.name)}</div></div></div>
+      <div style="padding:18px">
+        <div class="xs mut">${fdate(e.start)}, ${ftime(e.start)} — ${ftime(e.end)} IST</div>
+        <h1 style="margin:6px 0 3px">${esc(e.name)}</h1>
+        <div class="xs mut">#${esc(e.code)}</div>
+        <div class="row" style="margin-top:12px">
+          <span class="chip out">${esc(c.name)}</span>
+          ${e.handover?`<span class="chip violet">Junior-led event</span>`:""}
+        </div>
+        <div class="sm" style="margin-top:10px">${esc(e.venue)}</div>
+        <div class="row" style="margin-top:10px">${audChips()}</div>
+        <hr class="d">
+        <p class="sm">${esc(e.desc)}</p>
+        ${e.report?`<div class="sm mut"><b style="color:var(--txt2)">Report summary:</b> ${esc(e.report.summary)}</div>`:""}
+        <hr class="d">
+        <div class="grid g2">
+          <div><div class="sect" style="margin:0 0 6px">ATTENDANCE</div>
+            <div class="sm">Expected ${e.expected}${e.actual!=null?` · <b>Actual ${e.actual}</b>`:""}</div></div>
+          <div><div class="sect" style="margin:0 0 6px">POINT OF CONTACT</div>
+            <div class="sm">${esc(P(e.poc).name)}</div></div>
+          ${e.shadow?`<div><div class="sect" style="margin:0 0 6px">UG2 SHADOW</div>
+            <div class="sm">${esc(P(e.shadow).name)} <span class="mut">— ${(e.shadowTasks||["venue","budget","approvals","eventday"]).join(", ")}</span></div></div>`:""}
+          ${e.repeatOf&&ev(e.repeatOf)?`<div><div class="sect" style="margin:0 0 6px">PREVIOUS EDITION</div>
+            <div class="sm" style="color:var(--teal);cursor:pointer" onclick="go('event','${e.repeatOf}')">${esc(ev(e.repeatOf).name)} &rsaquo;</div></div>`:""}
+          ${e.handover?`<div><div class="sect" style="margin:0 0 6px">SUPERVISING SENIOR</div>
+            <div class="sm">${esc(P(e.supervisor).name)}${e.signedOff?` <span class="chip green">Signed off: steady</span>`:""}</div></div>`:""}
+        </div>
+      </div>
+    </div>
+
+    ${lessonsBlock(e,{why:true})}
+
+    ${prior.length?`
+    <div class="card">
+      <h3>Earlier editions of ${esc(e.series)}</h3>
+      <div class="sm mut" style="margin:4px 0 12px">The calendar's real job: a door into what happened last time.</div>
+      <div class="grid g3">${prior.map(evCard).join("")}</div>
+    </div>`:""}
+  </div>`;
+}
+
+function dkey(x){ return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); }
+
+function calEntries(){
+  const f=CALFILTER; const out=[];
+  EVENTS.forEach(e=>{
+    if(f.club!=="all"&&e.club!==f.club) return;
+    const p=isPast(e); if(p&&!f.past) return; if(!p&&!f.up) return;
+    out.push({kind:p?"past":"up", when:e.start, title:e.name, club:e.club, ev:e, hasL:!!visibleLessons(e)});
+  });
+  if(f.meet) MEETINGS.forEach(m=>{
+    if(!canSeeClub(m.club)) return;
+    if(f.club!=="all"&&m.club!==f.club) return;
+    out.push({kind:"meet", when:m.date, title:m.title, club:m.club, place:m.place});
+  });
+  return out;
+}
+
+function calHead(){
+  const f=CALFILTER;
+  return `
+  <div class="spread">
+    <h1>Calendar</h1>
+    <div class="seg">
+      <button class="${CALVIEW==='list'?'on':''}" onclick="CALVIEW='list';render()">List</button>
+      <button class="${CALVIEW==='month'?'on':''}" onclick="CALVIEW='month';render()">Month</button>
+    </div>
+  </div>
+
+  <div class="banner teal" style="margin:14px 0">
+    <div class="bt">What this calendar is for</div>
+    <div class="sm">Mainly: a way into <b>past events and their lessons</b>. Teal entries carry a lessons write-up &mdash; open one.
+    It also shows upcoming declarations so clashes are visible, and your own club's meetings, which only your club can see.</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <select class="inp" style="max-width:280px" onchange="CALFILTER.club=this.value;render()">
+        <option value="all">All clubs</option>
+        ${Object.values(CLUBS).map(c=>`<option value="${c.id}" ${f.club===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
+      </select>
+      <div class="togg ${f.past?'on':''}" onclick="CALFILTER.past=!CALFILTER.past;render()"><span class="tk"></span><span class="sm">Past events</span></div>
+      <div class="togg ${f.up?'on':''}" onclick="CALFILTER.up=!CALFILTER.up;render()"><span class="tk"></span><span class="sm">Upcoming</span></div>
+      <div class="togg ${f.meet?'on':''}" onclick="CALFILTER.meet=!CALFILTER.meet;render()"><span class="tk"></span><span class="sm">My club's meetings (private)</span></div>
+    </div>
+  </div>`;
+}
+
+function calRow(x){
+  const dt=d(x.when);
+  const cls = x.kind==="meet" ? "meet" : (x.kind==="up" ? "up" : (x.hasL?"hasl":"plain"));
+  const click = x.ev ? `onclick="go('event','${x.ev.id}')"` : "";
+  return `<div class="card" style="padding:12px 14px;margin-top:8px;${x.ev?'cursor:pointer':''}" ${click}>
+    <div class="row" style="gap:12px;flex-wrap:nowrap;align-items:flex-start">
+      <div style="flex:0 0 50px;text-align:center">
+        <div style="font-size:19px;font-weight:800;line-height:1.1">${dt.getDate()}</div>
+        <div class="xs mut" style="font-weight:700">${MON[dt.getMonth()]} '${String(dt.getFullYear()).slice(2)}</div>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:14.5px">${x.kind==="meet"?"":""}${esc(x.title)}</div>
+        <div class="xs mut">${esc(C(x.club).short)} &middot; ${DOW[dt.getDay()]} ${ftime(x.when)}${x.place?" &middot; "+esc(x.place):""}</div>
+        <div class="row" style="gap:6px;margin-top:6px">
+          ${x.kind==="meet"?`<span class="chip violet">Club meeting &mdash; private</span>`:""}
+          ${x.kind==="up"?`<span class="chip green">Upcoming declaration</span>`:""}
+          ${x.kind==="past"&&x.hasL?`<span class="chip teal">Lessons &rarr;</span>`:""}
+          ${x.kind==="past"&&!x.hasL?`<span class="chip red">No lessons</span>`:""}
+        </div>
+      </div>
+    </div></div>`;
+}
+
+function vCalendarList(){
+  const all=calEntries();
+  const up=all.filter(x=>d(x.when)>=TODAY).sort((a,b)=>d(a.when)-d(b.when));
+  const pa=all.filter(x=>d(x.when)<TODAY).sort((a,b)=>d(b.when)-d(a.when));
+  return calHead()+`
+  <div class="sect">COMING UP</div>
+  ${up.length?up.map(calRow).join(""):`<div class="empty">Nothing ahead with these filters.</div>`}
+  <div class="sect">ALREADY HAPPENED &mdash; NEWEST FIRST</div>
+  ${pa.length?pa.map(calRow).join(""):`<div class="empty">Nothing behind with these filters.</div>`}
+  `+why(`<b>Open point for the viva.</b> Clash-avoidance (five respondents struggled to find free dates) sits here as a side benefit &mdash; the headline framing stays &ldquo;the way into past lessons&rdquo;. Club meetings are visible only to that club, since they expose internal plans.`);
+}
+
+function vCalendarMonth(){
+  const cur=CALCURSOR, y=cur.getFullYear(), m=cur.getMonth();
+  const first=new Date(y,m,1), start=new Date(y,m,1-first.getDay());
+  const all=calEntries();
+  let cells="";
+  for(let w=0;w<6;w++){
+    cells+="<tr>";
+    for(let i=0;i<7;i++){
+      const dt=new Date(start.getFullYear(),start.getMonth(),start.getDate()+w*7+i);
+      const off=dt.getMonth()!==m, key=dkey(dt);
+      const today = dt.toDateString()===TODAY.toDateString();
+      let pills="";
+      FESTS.forEach(ft=>{ if(key>=ft.from&&key<=ft.to) pills+=`<span class="pill fest" title="${esc(ft.name)}">${esc(ft.name.split(" ")[0])}</span>`; });
+      all.forEach(x=>{
+        if(dkey(d(x.when))!==key) return;
+        if(x.kind==="meet") pills+=`<span class="pill meet" title="${esc(x.title)} &middot; ${esc(x.place)} (club-only)">${esc(x.title)}</span>`;
+        else pills+=`<span class="pill ${x.kind==='past'?'past':'up'} ${x.hasL?'hasl':''}"
+          onclick="event.stopPropagation();go('event','${x.ev.id}')" title="${esc(x.title)}">${esc(x.title)}</span>`;
+      });
+      cells+=`<td class="${off?'off':''} ${today?'today':''}"><div class="dn ${today?'t':''}">${dt.getDate()}</div>${pills}</td>`;
+    }
+    cells+="</tr>";
+  }
+  return calHead()+`
+  <div class="card" style="margin-top:14px">
+    <div class="spread" style="margin-bottom:12px">
+      <b>${MON[m]} ${y}</b>
+      <div class="row"><button class="btn grey sm" onclick="calMove(-1)">&#8249; Prev</button>
+      <button class="btn grey sm" onclick="calMove(1)">Next &#8250;</button></div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="cal"><thead><tr>${DOW.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${cells}</tbody></table>
+    </div>
+    <div class="row xs mut" style="margin-top:12px;gap:14px">
+      <span class="pill past hasl" style="width:auto;display:inline-block">past + lessons</span>
+      <span class="pill past" style="width:auto;display:inline-block">past, no lessons</span>
+      <span class="pill up" style="width:auto;display:inline-block">upcoming</span>
+      <span class="pill meet" style="width:auto;display:inline-block">club meeting</span>
+      <span class="pill fest" style="width:auto;display:inline-block">fest</span>
+    </div>
+  </div>`+why(`<b>Open point for the viva.</b> Clash-avoidance (five respondents struggled to find free dates) sits here as a side benefit &mdash; the headline framing stays &ldquo;the way into past lessons&rdquo;. Club meetings are visible only to that club, since they expose internal plans.`);
+}
+
+function vCalendar(){ return CALVIEW==="list" ? vCalendarList() : vCalendarMonth(); }
+
+function calMove(n){ CALCURSOR=new Date(CALCURSOR.getFullYear(),CALCURSOR.getMonth()+n,1); render(); }
+
+function vLessons(){
+  const q=(DRAFT.lq||"").toLowerCase();
+  const tag=DRAFT.ltag||"all";
+  let rows=[];
+  EVENTS.forEach(e=>{ const l=visibleLessons(e); if(!l) return;
+    rows.push({e,l}); });
+  if(tag!=="all") rows=rows.filter(r=>r.l.broke.some(b=>b.tag===tag));
+  if(q) rows=rows.filter(r=>{
+    const hay=(r.e.name+" "+C(r.e.club).name+" "+r.l.worked.join(" ")+" "+r.l.broke.map(b=>b.text+" "+b.tag).join(" ")+" "+r.l.different+" "+r.l.call.map(c=>c.role+c.why).join(" ")).toLowerCase();
+    return hay.includes(q); });
+  rows.sort((a,b)=>d(b.e.start)-d(a.e.start));
+
+  return `
+  <h1>Lessons</h1>
+  <div class="spread" style="margin:4px 0 16px">
+    <span class="sm mut">Every event's write-up, searchable. Club-only entries appear here only for your own club.</span>
+    <button class="btn ghost sm" onclick="go('calendar')">Browse by date on the calendar</button>
+  </div>
+
+  <div class="card">
+    <div class="srch"><span class="mut">&#128269;</span>
+      <input placeholder="Search lessons — try &ldquo;Insert Token&rdquo;, &ldquo;rain&rdquo;, &ldquo;controllers&rdquo;" value="${esc(DRAFT.lq||"")}"
+        oninput="DRAFT.lq=this.value;renderKeep(this)"></div>
+    <div style="height:12px"></div>
+    <div class="pick">
+      <button class="${tag==='all'?'on':''}" onclick="DRAFT.ltag='all';render()">All</button>
+      ${TAGS.map(t=>`<button class="${tag===t?'on':''}" onclick="DRAFT.ltag='${t}';render()">${t}</button>`).join("")}
+    </div>
+  </div>
+
+  <div class="sect">${rows.length} EVENT${rows.length===1?"":"S"}</div>
+  ${rows.length?rows.map(r=>`
+    <div class="card" style="cursor:pointer" onclick="go('event','${r.e.id}')">
+      <div class="spread">
+        <div style="flex:1;min-width:220px">
+          <h3>${esc(r.e.name)}</h3>
+          <div class="xs mut">${esc(C(r.e.club).name)} · ${fdate(r.e.start)} · ${yearsAgo(r.e.start)}</div>
+        </div>
+        <span class="xs" style="color:${r.l.visibility==='public'?'var(--teal)':'var(--mut)'};font-weight:700">${r.l.visibility==='public'?'Public':'Club-only'}</span>
+      </div>
+      <div style="margin-top:12px">
+        ${r.l.broke.map(b=>`<div class="sm" style="margin-bottom:7px">${tagEl(b.tag)} ${esc(b.text.slice(0,130))}${b.text.length>130?"…":""}</div>`).join("")}
+      </div>
+      <div class="sm" style="margin-top:8px;color:var(--teal)"><b>Differently:</b> ${esc(r.l.different.slice(0,120))}${r.l.different.length>120?"…":""}</div>
+    </div>`).join(""):`<div class="empty">Nothing matches.</div>`}
+  `;
+}
+</script>

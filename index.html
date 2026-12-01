@@ -1,0 +1,2387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life @ IIIT-H — Institutional Memory prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   Palette sampled from clubs.iiit.ac.in (MUI "Minimal" theme,
+   primary swapped to #1EC3BD). Values are the site's own.
+   ============================================================ */
+:root{
+  /* surfaces */
+  --bg:#1E1E1E;              /* body                              */
+  --drawer:#101010;          /* sidebar                           */
+  --paper:#101010;           /* background.paper — darker than body */
+  --paper2:rgba(145,158,171,.08);
+  --card-shadow:0 0 2px 0 rgba(0,0,0,.2),0 12px 24px -4px rgba(0,0,0,.12);
+  --header:rgba(30,30,30,.8);
+
+  /* greys (Minimal) */
+  --g200:#F4F6F8; --g400:#C4CDD5; --g500:#919EAB; --g600:#637381; --g800:#212B36;
+  --txt:#F4F6F8; --txt2:#C4CDD5; --mut:#919EAB; --mut2:#637381;
+  --divider-head:#808080;
+
+  /* primary */
+  --teal:#1EC3BD; --teal-08:rgba(30,195,189,.08); --teal-16:rgba(30,195,189,.16);
+  --teal-soft:rgba(30,195,189,.16); --teal-d:#0E9A95;
+  --teal-shadow:0 8px 16px 0 rgba(30,195,189,.24);
+  --on-primary:#1E1E1E;
+
+  /* status (Minimal) */
+  --blue:#1890FF;  --blue-l:#D0F2FF;  --blue-d:#0C53B7;  --blue-soft:rgba(24,144,255,.16);
+  --green:#54D62C; --green-l:#E9FCD4; --green-d:#229A16; --green-soft:rgba(84,214,44,.16);
+  --amber:#FFC107; --amber-l:#FFF7CD; --amber-d:#B78103; --amber-soft:rgba(255,193,7,.16);
+  --red:#FF4842;   --red-l:#FFE7D9;   --red-d:#B72136;   --red-soft:rgba(255,72,66,.16);
+  --violet:#9E9EFF; --violet-soft:rgba(158,158,255,.16);
+  --grey-soft:rgba(145,158,171,.16);
+
+  /* lines */
+  --line:rgba(145,158,171,.16);
+  --line2:rgba(145,158,171,.32);
+  --dash:rgba(145,158,171,.48);
+
+  --r:16px;          /* cards            */
+  --r-s:8px;         /* buttons, inputs  */
+  --sidebar:280px;
+  --headerh:64px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--txt);
+  font-family:"Public Sans","Public Sans Fallback",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;
+}
+a{color:var(--teal);text-decoration:none}
+button,input,select,textarea{font-family:inherit;font-size:inherit;color:inherit}
+h1,h2,h3,h4{margin:0;line-height:1.33}
+h1{font-size:32px;font-weight:700;line-height:1.25}
+h2{font-size:24px;font-weight:700}
+h3{font-size:18px;font-weight:700}
+h4{font-size:16px;font-weight:700}
+p{margin:0 0 10px}
+::selection{background:var(--teal);color:var(--on-primary)}
+
+/* ---------- prototype banner (not part of the real site) ---------- */
+#protobar{
+  position:sticky;top:0;z-index:70;display:flex;gap:10px;align-items:center;
+  background:repeating-linear-gradient(135deg,#3a2f12,#3a2f12 12px,#332a10 12px,#332a10 24px);
+  border-bottom:1px solid rgba(255,193,7,.35);
+  color:var(--amber-l);font-size:12px;font-weight:700;padding:7px 14px;
+}
+#protobar b{color:var(--amber)}
+#protobar .sp{flex:1}
+#protobar button{
+  background:transparent;border:1px solid rgba(255,193,7,.45);color:var(--amber-l);
+  border-radius:var(--r-s);padding:3px 11px;font-size:11px;font-weight:700;cursor:pointer;
+}
+#protobar .long{display:inline}
+#protobar .short{display:none}
+
+/* ---------- layout ---------- */
+#shell{display:flex;min-height:100vh}
+#scrim{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:59}
+#scrim.on{display:block}
+
+#side{
+  width:var(--sidebar);flex:0 0 var(--sidebar);background:var(--drawer);
+  padding:16px 16px 40px;position:sticky;top:0;align-self:flex-start;
+  height:100vh;overflow-y:auto;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 20px;cursor:pointer}
+.brand .wm{font-weight:800;font-size:22px;letter-spacing:.14em;
+  background:linear-gradient(92deg,#8B6B3A,#C9A227 28%,#1EC3BD 62%,#5BD0CB);
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .sub{font-size:9.5px;font-weight:800;letter-spacing:.17em;color:var(--teal);margin-top:-5px}
+
+.navgrp{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--mut2);
+  line-height:18px;padding:20px 12px 8px}
+.nav{display:flex;align-items:center;gap:16px;padding:8px 12px 8px 16px;border-radius:var(--r-s);
+  color:var(--txt2);cursor:pointer;font-weight:400;font-size:14px;user-select:none;margin-bottom:4px}
+.nav:hover{background:rgba(145,158,171,.08)}
+.nav.on{background:var(--teal-08);color:var(--teal);font-weight:600}
+.nav .ic{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 20px}
+.nav .cnt{margin-left:auto;background:var(--amber-soft);color:var(--amber);border-radius:var(--r-s);
+  font-size:11px;font-weight:700;padding:0 6px;line-height:20px}
+.nav.sub{padding-left:40px}
+.nav .cv{margin-left:auto;font-size:9px;color:var(--mut)}
+
+#main{flex:1;min-width:0;display:flex;flex-direction:column}
+#top{
+  position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;
+  height:var(--headerh);background:var(--header);backdrop-filter:blur(6px);
+  padding:0 20px;
+}
+#burger{display:none;background:none;border:0;font-size:22px;cursor:pointer;color:var(--txt);padding:2px 6px}
+#top .sp{flex:1}
+#page{padding:24px 24px 120px;max-width:1200px;width:100%}
+
+.persona{display:flex;align-items:center;gap:10px;background:transparent;border:0;cursor:pointer}
+.persona .av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+  font-size:13px;font-weight:700;color:var(--on-primary);background:var(--teal);
+  box-shadow:0 0 0 2px var(--bg),0 0 0 3px rgba(30,195,189,.4)}
+.persona .nm{font-size:14px;font-weight:600;line-height:1.2}
+.persona .rl{font-size:12px;color:var(--mut);line-height:1.2}
+.persona .cv{color:var(--mut);font-size:10px;margin-left:2px}
+
+/* ---------- bits ---------- */
+.card{background:var(--paper);border-radius:var(--r);padding:20px;box-shadow:var(--card-shadow)}
+.card+.card{margin-top:16px}
+.sect{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--mut);margin:28px 0 12px}
+.sect:first-child{margin-top:0}
+.mut{color:var(--mut)}
+.sm{font-size:14px;line-height:22px}
+.xs{font-size:13px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+hr.d{border:0;border-top:1px dashed var(--dash);margin:24px 0}
+
+/* divider heading, as on the public Events page */
+.dhead{display:flex;align-items:center;gap:16px;margin:28px 0 16px;
+  font-size:20px;font-weight:700;color:var(--divider-head)}
+.dhead:before,.dhead:after{content:"";flex:1;border-top:1px dashed var(--dash)}
+.dhead.l:before{display:none;flex:0}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--teal);color:var(--on-primary);border:0;border-radius:var(--r-s);
+  padding:6px 16px;font-weight:700;font-size:14px;line-height:24px;cursor:pointer;
+  white-space:nowrap;box-shadow:var(--teal-shadow)}
+.btn:hover{background:var(--teal-d)}
+.btn.ghost{background:transparent;color:var(--teal);border:1px solid rgba(30,195,189,.5);box-shadow:none}
+.btn.ghost:hover{background:var(--teal-08)}
+.btn.grey{background:transparent;color:var(--txt2);border:1px solid rgba(145,158,171,.32);box-shadow:none}
+.btn.grey:hover{background:rgba(145,158,171,.08)}
+.btn.amber{background:transparent;color:var(--amber);border:1px solid rgba(255,193,7,.5);box-shadow:none}
+.btn.sm{padding:4px 10px;font-size:13px;line-height:22px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* the site uses 8px for every small element; it has no pill-shaped labels */
+.chip{display:inline-flex;align-items:center;gap:5px;border-radius:var(--r-s);padding:0 8px;height:24px;
+  font-size:12px;font-weight:700;background:var(--grey-soft);color:var(--txt2);white-space:nowrap}
+.chip.teal{background:var(--teal-16);color:var(--teal)}
+.chip.amber{background:var(--amber-soft);color:var(--amber)}
+.chip.red{background:var(--red-soft);color:var(--red)}
+.chip.green{background:var(--green-soft);color:var(--green)}
+.chip.violet{background:var(--violet-soft);color:var(--violet)}
+.chip.solid{background:var(--teal);color:var(--on-primary)}
+.chip.lock{background:var(--grey-soft);color:var(--mut)}
+/* outlined chip, as the club chip on an event page */
+.chip.out{background:transparent;border:1px solid rgba(99,115,129,.5);color:var(--mut2);
+  height:32px;border-radius:var(--r-s);padding:0 15px;font-size:14px}
+
+.tag{display:inline-block;border-radius:var(--r-s);padding:2px 8px;font-size:11px;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase}
+.t-venue{background:var(--blue-soft);color:var(--blue-l)}
+.t-weather{background:var(--violet-soft);color:var(--violet)}
+.t-equipment{background:var(--amber-soft);color:var(--amber-l)}
+.t-footfall{background:var(--red-soft);color:var(--red-l)}
+.t-people{background:var(--green-soft);color:var(--green-l)}
+.t-approvals{background:var(--grey-soft);color:var(--g400)}
+
+/* audience chips — exact values from the real event page */
+.aud{display:inline-flex;align-items:center;height:32px;border-radius:16px;padding:0 12px;
+  font-size:13px;font-weight:700}
+.a1{background:#0C53B7;color:#D0F2FF}
+.a2{background:#229A16;color:#E9FCD4}
+.a3{background:#B78103;color:#FFF7CD}
+.a4{background:#B72136;color:#FFE7D9}
+.a5{background:#919EAB;color:#212B36}
+.a6,.a7{background:rgba(145,158,171,.16);color:#F4F6F8}
+
+label.f{display:block;font-size:12px;font-weight:700;color:var(--mut);margin:0 0 6px;
+  text-transform:uppercase}
+label.f .req{color:var(--red)}
+.inp,textarea.inp,select.inp{
+  width:100%;background:transparent;border:1px solid var(--line2);border-radius:var(--r-s);
+  padding:12px 14px;color:var(--txt);outline:none;font-size:15px;line-height:1.5}
+.inp:focus{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+textarea.inp{resize:vertical;min-height:90px}
+.inp::placeholder{color:var(--mut2)}
+.inp[readonly]{color:var(--mut);background:rgba(145,158,171,.06)}
+.fld{margin-bottom:18px}
+.help{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.5}
+.err{font-size:12px;color:var(--red);margin-top:6px;display:none}
+.err.on{display:block}
+.inp.bad{border-color:var(--red)}
+
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:var(--r-s);overflow:hidden}
+.seg button{background:transparent;border:0;padding:8px 16px;font-size:14px;font-weight:700;
+  color:var(--txt2);cursor:pointer;border-right:1px solid var(--line2)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--teal-16);color:var(--teal)}
+
+.pick{display:flex;flex-wrap:wrap;border:1px solid var(--line2);border-radius:var(--r-s);
+  overflow:hidden;width:fit-content;max-width:100%}
+.pick button{background:transparent;border:0;border-right:1px solid var(--line2);
+  padding:8px 14px;font-size:13px;font-weight:700;color:var(--txt2);cursor:pointer}
+.pick button:last-child{border-right:0}
+.pick button.on{background:var(--teal-16);color:var(--teal)}
+
+.tabs{display:flex;border-radius:var(--r-s);overflow:hidden;border:1px solid var(--line2)}
+.tabs button{flex:1;background:transparent;border:0;padding:11px;
+  font-weight:700;font-size:14px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.tabs button.on{background:var(--teal-16);color:var(--teal)}
+
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{text-align:left;font-size:12px;color:var(--mut);background:rgba(145,158,171,.08);
+  font-weight:700;padding:12px 16px;border-bottom:1px solid var(--line);text-transform:uppercase}
+table.t td{padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+table.t tr:last-child td{border-bottom:0}
+table.t tr.clk{cursor:pointer}
+table.t tr.clk:hover td{background:rgba(145,158,171,.06)}
+
+.evcard{background:var(--paper);border-radius:var(--r);overflow:hidden;cursor:pointer;
+  display:flex;flex-direction:column;box-shadow:var(--card-shadow)}
+.evcard:hover{box-shadow:var(--card-shadow),0 0 0 1px var(--line2)}
+.po{position:relative;height:168px;display:flex;align-items:flex-end;padding:14px;color:#fff}
+.po:after{content:"";position:absolute;inset:0;
+  background:linear-gradient(to top,rgba(0,0,0,.72),rgba(0,0,0,.05) 58%)}
+.po-in{position:relative;z-index:1}
+.evcard .ti{font-weight:700;font-size:15px;line-height:1.35;margin-bottom:2px}
+.evcard .dt{font-size:12px;color:rgba(255,255,255,.72)}
+.evcard .bd{padding:12px 14px 14px}
+
+.lsn{border-left:3px solid var(--line2);padding:2px 0 2px 16px;margin:0 0 18px}
+.lsn.good{border-color:var(--green)}
+.lsn.bad{border-color:var(--red)}
+.lsn.call{border-color:var(--blue)}
+.lsn.diff{border-color:var(--teal)}
+.lsn .hd{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+.lsn li{margin-bottom:10px}
+.lsn ul{margin:0;padding-left:20px}
+
+.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal th{font-size:12px;color:var(--mut);font-weight:700;padding:8px 2px;text-transform:uppercase}
+.cal td{border:1px solid var(--line);height:98px;vertical-align:top;padding:4px;width:14.28%}
+.cal td.off{background:rgba(0,0,0,.18)}
+.cal .dn{font-size:12px;color:var(--mut);font-weight:700;text-align:right;padding:1px 3px}
+.cal td.today{background:var(--teal-08)}
+.cal .dn.t{color:var(--teal)}
+.pill{display:block;border-radius:4px;padding:2px 5px;font-size:11px;font-weight:700;
+  margin-bottom:2px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  border-left:3px solid transparent}
+.pill.past{background:var(--grey-soft);color:var(--txt2);border-left-color:var(--mut)}
+.pill.past.hasl{background:var(--teal-16);color:var(--teal);border-left-color:var(--teal)}
+.pill.up{background:var(--blue-soft);color:var(--blue-l);border-left-color:var(--blue)}
+.pill.meet{background:var(--violet-soft);color:var(--violet);border-left-color:var(--violet)}
+.pill.fest{background:var(--amber-soft);color:var(--amber-l);border-left-color:var(--amber)}
+
+.cmt{display:flex;gap:12px;margin-bottom:16px}
+.cmt .av{width:32px;height:32px;border-radius:50%;flex:0 0 32px;display:grid;place-items:center;
+  font-size:12px;font-weight:700;color:var(--on-primary)}
+.cmt .bx{flex:1;min-width:0}
+.cmt .mt{font-size:12px;color:var(--mut);margin-bottom:4px}
+.cmt .bb{background:rgba(145,158,171,.08);border-radius:10px;padding:10px 14px;font-size:14px}
+.cmt.senior .bb{background:var(--teal-08);border:1px solid rgba(30,195,189,.24)}
+
+.banner{border-radius:var(--r);padding:16px 20px;border:1px solid}
+.banner.teal{background:var(--teal-08);border-color:rgba(30,195,189,.24)}
+.banner.amber{background:rgba(255,193,7,.08);border-color:rgba(255,193,7,.24)}
+.banner.red{background:rgba(255,72,66,.08);border-color:rgba(255,72,66,.24)}
+.banner.green{background:rgba(84,214,44,.08);border-color:rgba(84,214,44,.24)}
+.banner .bt{font-weight:700;font-size:15px;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+
+.why{display:flex;gap:10px;align-items:flex-start;background:rgba(145,158,171,.06);
+  border:1px dashed var(--dash);border-radius:var(--r-s);padding:12px 16px;
+  font-size:13px;color:var(--txt2);line-height:1.55;margin-top:16px}
+.why b{color:var(--teal);font-weight:700}
+
+.hero{border-radius:var(--r);overflow:hidden;cursor:pointer;position:relative;
+  background:linear-gradient(120deg,#4A2B6B,#7B4BC9 38%,#1EC3BD 110%);
+  min-height:220px;display:flex;align-items:flex-end}
+.hero:after{content:"";position:absolute;inset:0;
+  background:radial-gradient(130% 90% at 80% 10%,rgba(255,255,255,.14),transparent 60%),
+             linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,0) 62%)}
+.hero-in{position:relative;z-index:1;padding:22px 24px}
+.hero-in h2{font-size:28px;font-weight:800;margin-bottom:2px}
+
+.tbar{background:transparent;border:0;color:var(--mut);cursor:pointer;
+  padding:8px;border-radius:8px;display:inline-flex;align-items:center}
+.tbar:hover{background:rgba(145,158,171,.08);color:var(--txt2)}
+.tbar.on{color:var(--teal);background:var(--teal-08)}
+
+.togg{display:inline-flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.togg .tk{width:34px;height:14px;border-radius:10px;background:rgba(145,158,171,.48);
+  position:relative;transition:.16s;flex:0 0 34px;margin:4px 3px}
+.togg .tk:after{content:"";position:absolute;top:-3px;left:-2px;width:20px;height:20px;border-radius:50%;
+  background:var(--g400);transition:.16s;box-shadow:0 2px 4px rgba(0,0,0,.35)}
+.togg.on .tk{background:rgba(30,195,189,.5)}
+.togg.on .tk:after{left:16px;background:var(--teal)}
+
+.srch{display:flex;gap:8px;align-items:center;background:transparent;border:1px solid var(--line2);
+  border-radius:var(--r-s);padding:0 14px}
+.srch input{flex:1;background:transparent;border:0;outline:none;padding:12px 0;font-size:15px}
+
+.crumb{font-size:14px;color:var(--mut);margin-bottom:10px;cursor:pointer;display:inline-block}
+.crumb:hover{color:var(--teal)}
+
+.stat{background:var(--paper);border-radius:var(--r);padding:16px 20px;box-shadow:var(--card-shadow)}
+.stat .v{font-size:30px;font-weight:700;line-height:1.2}
+.stat .l{font-size:12px;color:var(--mut);font-weight:700;margin-top:4px;text-transform:uppercase}
+
+.empty{text-align:center;color:var(--mut);padding:36px 14px;font-size:14px}
+
+/* tester panel — prototype scaffolding, not part of the real site */
+#tp{position:fixed;right:16px;bottom:16px;z-index:65;width:340px;max-width:calc(100vw - 32px);
+  background:var(--paper);border:1px solid var(--line2);border-radius:var(--r);
+  box-shadow:0 18px 50px rgba(0,0,0,.6);overflow:hidden}
+#tp .h{display:flex;align-items:center;gap:8px;padding:12px 16px;background:rgba(145,158,171,.08);
+  border-bottom:1px solid var(--line);cursor:pointer;font-weight:700;font-size:14px}
+#tp .h .sp{flex:1}
+#tp .b{max-height:52vh;overflow-y:auto;padding:6px 0}
+#tp.min .b{display:none}
+#tp.min{width:auto}
+.tk{display:flex;gap:10px;padding:10px 16px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.tk:last-child{border-bottom:0}
+.tk .n{width:20px;height:20px;border-radius:50%;background:var(--grey-soft);color:var(--txt2);
+  display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 20px;margin-top:1px}
+.tk.done .n{background:var(--green);color:var(--on-primary)}
+.tk .tx{flex:1;font-size:13px;line-height:1.5}
+.tk .tm{font-size:12px;color:var(--mut);font-weight:700;font-variant-numeric:tabular-nums}
+.tk button{background:transparent;border:1px solid var(--line2);color:var(--txt2);
+  border-radius:var(--r-s);font-size:11px;font-weight:700;padding:3px 8px;cursor:pointer}
+.tk button.go{border-color:rgba(30,195,189,.5);color:var(--teal)}
+#tpbtn{position:fixed;right:16px;bottom:16px;z-index:64;display:none}
+body.sideopen #tp,body.sideopen #tpbtn{display:none !important}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;z-index:90;
+  background:var(--paper);border:1px solid var(--teal);color:var(--txt);border-radius:var(--r-s);
+  padding:11px 20px;font-size:14px;font-weight:700;box-shadow:0 10px 36px rgba(0,0,0,.5);
+  opacity:0;pointer-events:none;transition:.22s}
+.toast.on{opacity:1}
+
+.modal{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.64);display:none;
+  align-items:center;justify-content:center;padding:18px}
+.modal.on{display:flex}
+.modal .bx{background:var(--paper);border-radius:var(--r);box-shadow:var(--card-shadow);
+  width:520px;max-width:100%;max-height:86vh;overflow-y:auto;padding:24px}
+
+@media(max-width:900px){
+  #protobar .long{display:none}
+  #protobar .short{display:inline}
+  #side{position:fixed;left:0;top:var(--pb,38px);z-index:60;transform:translateX(-100%);
+    transition:transform .2s ease;height:calc(100dvh - var(--pb,38px));box-shadow:0 0 40px rgba(0,0,0,.6)}
+  #side.open{transform:none}
+  #burger{display:block}
+  #page{padding:16px 14px 150px}
+  h1{font-size:24px}h2{font-size:20px}
+  .card{padding:16px}
+  #tp{right:10px;left:10px;bottom:10px;width:auto}
+  #tpbtn{right:10px;bottom:10px}
+  .cal td{height:62px}
+  .cal .dn{font-size:10px}
+  .pill{font-size:9px;padding:1px 3px}
+  .persona .nm,.persona .rl{display:none}
+  .persona{padding:4px}
+  table.t th,table.t td{padding:10px 8px;font-size:13px}
+  .dhead{font-size:17px}
+  .hide-m{display:none !important}
+}
+@media(min-width:901px){.only-m{display:none !important}}
+</style>
+</head>
+<body>
+<div id="protobar">
+  <span><b>PROTOTYPE</b><span class="long"> — a mock of proposed Clubs Council features. Not the real site. Sample data, fictional people.</span><span class="short"> — a mock of proposed features. Not the real CC site.</span></span>
+  <span class="sp"></span>
+  <button onclick="go('about')">What is this?</button>
+</div>
+
+<div id="shell">
+  <div id="scrim" onclick="closeSide()"></div>
+  <aside id="side">
+    <div class="brand" onclick="go('home')">
+      <div>
+        <div class="wm">L&#x25CF;FE</div>
+        <div class="sub">IIIT HYDERABAD</div>
+      </div>
+    </div>
+    <div id="navbox"></div>
+  </aside>
+
+  <div id="main">
+    <div id="top">
+      <button id="burger" onclick="openSide()">&#9776;</button>
+      <span class="sp"></span>
+      <div class="persona" onclick="openPersona()">
+        <div class="av" id="pav">RM</div>
+        <div class="hide-m">
+          <div class="nm" id="pnm">Riya Menon</div>
+          <div class="rl" id="prl">Coordinator · Gaming Club</div>
+        </div>
+        <span class="cv">&#9660;</span>
+      </div>
+    </div>
+    <div id="page"></div>
+  </div>
+</div>
+
+<div id="tp">
+  <div class="h" onclick="toggleTP()">
+    <span>Tester tasks</span><span class="sp"></span>
+    <span class="xs mut" id="tpdone">0/5</span><span id="tpcar">&#9662;</span>
+  </div>
+  <div class="b" id="tpbody"></div>
+</div>
+<button id="tpbtn" class="btn sm" onclick="toggleTP()">&#9201; Tasks</button>
+
+<div class="modal" id="modal"><div class="bx" id="modalbx"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   SAMPLE DATA — fictional people, real clubs/events.
+   ============================================================ */
+const TODAY = new Date(2026,11,1); // 1 Dec 2026
+
+const CLUBS = {
+  gaming:{id:"gaming",name:"The Gaming Club",short:"TGC",code:"GAME",color:"#7B4BC9",tag:"For Gamers By IIITians"},
+  asec:{id:"asec",name:"Amateur Sports Enthusiasts Club",short:"ASEC",code:"ASEC",color:"#2E7D5B",tag:"Play, every evening"},
+  art:{id:"art",name:"Art Society",short:"Art Society",code:"ARTS",color:"#B5562E",tag:"Make something with your hands"},
+  music:{id:"music",name:"Music Club",short:"Music Club",code:"MUSC",color:"#2A4FA8",tag:"The campus sounds better loud"},
+};
+
+const PEOPLE = {
+  riya:{id:"riya",name:"Riya Menon",init:"RM",role:"Coordinator",club:"gaming",year:"UG3",
+    note:"First-time coordinator. Took over Gaming Club in April after a two-hour handover.",color:"#1EC3BD"},
+  kabir:{id:"kabir",name:"Kabir Rao",init:"KR",role:"Advisor (ex-Coordinator)",club:"gaming",year:"UG4+",
+    note:"Ran Gaming Club last year. Still around, rarely asked anything.",color:"#FFC107"},
+  ishaan:{id:"ishaan",name:"Ishaan Verma",init:"IV",role:"Member · Shadow",club:"gaming",year:"UG2",
+    note:"Wants to coordinate next year. Shadowing venue and approvals.",color:"#9E9EFF"},
+  meher:{id:"meher",name:"Meher Kulkarni",init:"MK",role:"Coordinator",club:"asec",year:"UG3",color:"#54D62C"},
+  tanvi:{id:"tanvi",name:"Tanvi Sheth",init:"TS",role:"Coordinator",club:"art",year:"UG3",color:"#FF4842"},
+  dev:{id:"dev",name:"Dev Anand Rao",init:"DR",role:"Coordinator",club:"music",year:"UG3",color:"#1890FF"},
+  nikhil:{id:"nikhil",name:"Nikhil Barve",init:"NB",role:"Co-coordinator",club:"gaming",year:"UG3",color:"#54D62C"},
+  sanya:{id:"sanya",name:"Sanya Iyer",init:"SI",role:"Advisor (ex-Coordinator)",club:"art",year:"UG4+",color:"#FFC107"},
+  farhan:{id:"farhan",name:"Farhan Qureshi",init:"FQ",role:"Member · Shadow",club:"asec",year:"UG2",color:"#9E9EFF"},
+  aarav:{id:"aarav",name:"Aarav Dutta",init:"AD",role:"Advisor (ex-Coordinator)",club:"music",year:"UG4+",color:"#FFC107"},
+  priya:{id:"priya",name:"Priya Nambiar",init:"PN",role:"Member · Shadow",club:"art",year:"UG2",color:"#9E9EFF"},
+};
+
+const TAGS = ["venue","weather","equipment","footfall","people","approvals"];
+
+/* visibility: "club" = coordinators + members of that club only; "public" = anyone */
+let EVENTS = [
+ {
+  id:"it25", club:"gaming", code:"GAME2526041", name:"Insert Token '25",
+  start:"2025-09-12T18:00", end:"2025-09-12T23:00", venue:"Himalaya 105", alt:"SH-1",
+  equipment:"Projectors, AC's, extension boards", budget:14000, spent:12400,
+  expected:300, actual:87, status:"completed", series:"Insert Token",
+  poc:"kabir", shadow:null, handover:false, repeatOf:"it24",
+  declDifferently:"Keep the six-week runway we had last year, and file the budget with the declaration instead of after it.",
+  held:{verdict:"No", note:"We said we would keep the six-week runway and we started three weeks out. The budget part was fine this time \u2014 the runway was the whole problem.", by:"kabir"},
+  desc:"The club's annual retro + console tournament night. Four consoles, three brackets, pizza at the end.",
+  report:{summary:"Ran on schedule but badly under-attended. Three brackets collapsed into two for lack of entrants.",
+    photos:"drive.iiit.ac.in/tgc/insert-token-25", prizes:"Vouchers, ₹4,000 total"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2025-09-15", minutes:7, visibility:"public",
+    worked:[
+      "Running two brackets side by side instead of three kept the night moving — nobody waited more than fifteen minutes between matches.",
+      "Borrowing the projector through the club's own CC equipment request worked; it was in the room an hour before we needed it."
+    ],
+    broke:[
+      {tag:"people", text:"We started planning three weeks out. The year before we started six weeks out. Everything downstream got squeezed."},
+      {tag:"footfall", text:"87 people came against 300 expected. Marketing had four days — posters went up the morning of the event and the WhatsApp blast was the same evening."},
+      {tag:"equipment", text:"Two of the four consoles came from members' own rooms. One arrived with a single controller, so that station ran 1v1 only all night."},
+      {tag:"venue", text:"Himalaya 105 was already taken when we asked. We ran in the smaller hall, which also made the turnout look worse than it was."}
+    ],
+    different:"Lock the date and the hall before the semester starts — Himalaya 105 opens for booking 30 days out, not 15. Start marketing two weeks ahead, not four days. Count the controllers, not the consoles.",
+    call:[
+      {role:"Venue desk, Student Life Office", why:"books Himalaya 105; opens 30 days ahead, first come"},
+      {role:"Gaming room caretaker (OBH basement)", why:"has the spare controllers and the extension boards"},
+      {role:"CC equipment coordinator", why:"projector and AC requests, needs 5 working days"}
+    ]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"it24", club:"gaming", code:"GAME2425038", name:"Insert Token '24",
+  start:"2024-09-28T18:00", end:"2024-09-28T23:30", venue:"Himalaya 105", alt:"Himalaya 103",
+  equipment:"Projectors, AC's", budget:16000, spent:15600, expected:280, actual:265,
+  status:"completed", series:"Insert Token", poc:"kabir", shadow:null, handover:false,
+  desc:"Annual retro + console tournament night.",
+  report:{summary:"Full hall, three brackets ran to completion, finished 30 minutes late.",photos:"drive.iiit.ac.in/tgc/it24",prizes:"Merch + vouchers"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2026-04-02", minutes:5, visibility:"public", backfilled:true,
+    worked:["Six weeks of lead time. The hall was booked before anyone argued about the format.",
+      "A two-week poster run plus two WhatsApp reminders filled the room."],
+    broke:[{tag:"approvals",text:"Budget went to the Student Life Office late and the advance only cleared two days before. We paid for pizza out of pocket and claimed it back."}],
+    different:"Nothing major — keep the six-week runway. File the budget with the declaration, not after.",
+    call:[{role:"Venue desk, Student Life Office",why:"Himalaya 105 booking"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"gj26", club:"gaming", code:"GAME2627012", name:"GameJam — Infinium '26",
+  start:"2026-10-02T12:00", end:"2026-10-06T16:00", venue:"Himalaya 105 + online", alt:"Online only",
+  equipment:"Projectors, AC's, WiFi APs", budget:45000, spent:43200, expected:400, actual:512,
+  status:"completed", series:"GameJam", poc:"riya", shadow:"ishaan", handover:false,
+  desc:"The club's flagship jam, run inside the Infinium tech fest. Moved this year from a 24-hour format to 100 hours.",
+  report:{summary:"512 sign-ups, 100 teams registered, 60 submissions at the deadline. Judging ran two days after.",
+    photos:"drive.iiit.ac.in/tgc/gamejam26",prizes:"₹25,000 pool across three tracks"},
+  lessons:{
+    filledBy:"riya", filledOn:"2026-10-08", minutes:9, visibility:"public",
+    worked:[
+      "Going from 24 hours to 100 hours was the right call — submissions went from 18 last year to 60, and people slept.",
+      "Running sign-ups through one form with a team field meant we knew team sizes before day one.",
+      "Ishaan shadowed the venue booking and did the AC/projector request himself the second time."
+    ],
+    broke:[
+      {tag:"footfall",text:"512 sign-ups, 100 teams, 60 submissions. We planned judging for 100 teams and had to rebuild the judging sheet on the last night."},
+      {tag:"people",text:"Three judges confirmed over WhatsApp and one never replied again. We found the third judge on the morning of judging."},
+      {tag:"equipment",text:"The hall's WiFi fell over on the first evening with ~90 laptops. We ran the submission portal off a hotspot for two hours."}
+    ],
+    different:"Plan judging for the submission count, not the sign-up count — assume 10–15% of sign-ups submit. Get judges to confirm in writing on the CC declaration, not on WhatsApp. Tell the network team the laptop count a week ahead.",
+    call:[
+      {role:"Infinium core team lead",why:"slot inside the fest schedule, shared budget line"},
+      {role:"Campus network team (via CC)",why:"extra access points for the hall, needs a week"},
+      {role:"CC finance coordinator",why:"prize money disbursal after the report is filed"}
+    ]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"ps26", club:"gaming", code:"GAME2627006", name:"PlayStation Night",
+  start:"2026-08-22T20:00", end:"2026-08-23T01:00", venue:"Gaming Room, OBH", alt:"SH-3",
+  equipment:"None requested", budget:3000, spent:2800, expected:60, actual:44,
+  status:"completed", series:"PlayStation Night", poc:"nikhil", shadow:"ishaan", handover:false,
+  repeatOf:"ps25",
+  declDifferently:"Put the night mid-week only if nothing else is on, and tell people the format a week ahead instead of the day before.",
+  held:{verdict:"Yes", note:"Telling people the format a week ahead worked \u2014 nobody turned up expecting a tournament. Turnout was still low, but for the mid-week reason, not confusion.", by:"nikhil"},
+  desc:"Casual couch-play night in the gaming room.",
+  report:{summary:"Ran fine once we sorted the game. Lower turnout than expected, mid-week.",photos:"drive.iiit.ac.in/tgc/ps26",prizes:"None"},
+  lessons:{
+    filledBy:"nikhil", filledOn:"2026-08-23", minutes:4, visibility:"public",
+    worked:["The gaming room needs no booking and no budget. Good fallback format when a bigger event falls through."],
+    broke:[{tag:"equipment",text:"The game the whole night was advertised around was not installed on any of the four consoles. We spent the first 50 minutes downloading it while people stood around."}],
+    different:"Check the game is installed, on every console, the day before. Not the format — the actual disc or download.",
+    call:[{role:"Gaming room caretaker (OBH basement)",why:"console access and the account the games sit on"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"coop26", club:"gaming", code:"GAME2526069", name:"Co-Opium @ Felicity '26",
+  start:"2026-02-14T15:00", end:"2026-02-14T22:00", venue:"Himalaya 105", alt:"Amphitheatre",
+  equipment:"Projectors, AC's, sound", budget:22000, spent:21000, expected:250, actual:230,
+  status:"completed", series:"Co-Opium", poc:"kabir", shadow:null, handover:false,
+  desc:"The club's co-op gaming slot inside Felicity.",
+  report:{summary:"Solid Felicity slot. Ran against the main stage for an hour and lost people.",photos:"drive.iiit.ac.in/tgc/coop26",prizes:"Felicity merch"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2026-02-17", minutes:6, visibility:"public",
+    worked:["Felicity gives you footfall for free. We did almost no separate marketing and the room filled."],
+    broke:[
+      {tag:"venue",text:"Our slot overlapped the main-stage headline act for an hour. Half the room left and came back."},
+      {tag:"approvals",text:"Felicity's own budget process runs separately from the CC one. We filed twice and nearly missed the second deadline."}
+    ],
+    different:"Get the Felicity schedule before fixing our slot and avoid the main-stage hours. Ask the Felicity finance lead which budget line we're on before filing anything.",
+    call:[{role:"Felicity core — events scheduling",why:"slot allotment, published ~3 weeks before the fest"},
+      {role:"Felicity finance lead",why:"which budget goes to CC and which goes to the fest"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"gd101", club:"gaming", code:"GAME2627010", name:"Gamedev101 Workshop",
+  start:"2026-09-27T16:00", end:"2026-09-27T19:00", venue:"H-205", alt:"H-105",
+  equipment:"Projectors", budget:2000, spent:1800, expected:70, actual:58,
+  status:"completed", series:"Gamedev101", poc:"ishaan", shadow:null, handover:true,
+  supervisor:"riya", juniorsLed:["ishaan"], signedOff:true, signedOffOn:"2026-09-30",
+  signOffNote:"Ishaan filed the declaration, built the budget and chased the room himself. I answered two questions the whole time. He's steady.",
+  desc:"Intro to Godot for first-years. Run as a handover event — juniors led, Riya supervised.",
+  report:{summary:"Ishaan ran this end to end. First handover event the club has filed.",photos:"drive.iiit.ac.in/tgc/gd101",prizes:"None"},
+  lessons:{
+    filledBy:"ishaan", filledOn:"2026-09-28", minutes:6, visibility:"public",
+    worked:["Doing the declaration myself was the useful part. I'd watched it done twice and still got the venue dates wrong the first time."],
+    broke:[{tag:"approvals",text:"I filed 9 days ahead. The venue desk wants the room request earlier than that and I had to take H-205 instead of H-105."}],
+    different:"File the declaration a month out like the form says, not a week out because the event looks small.",
+    call:[{role:"Venue desk, Student Life Office",why:"classroom bookings, earlier than you think"}],
+    shadowLine:{by:"ishaan",text:"Shadowed: declaration, budget, venue. The budget sheet was the part nobody had ever shown me — I'd only ever seen the final number."}
+  },
+  bottlenecks:[]
+ },
+
+ {
+  id:"req26", club:"gaming", code:"GAME2627017", name:"Requiem",
+  start:"2026-10-29T19:00", end:"2026-10-29T23:30", venue:"H-105", alt:"Gaming Room, OBH",
+  equipment:"Projectors, speakers, AC's", budget:6000, spent:5400, expected:120, actual:null,
+  status:"completed", series:"Requiem", poc:"riya", shadow:"ishaan",
+  shadowTasks:["venue","eventday"], handover:false,
+  desc:"Horror-game night in a blacked-out lecture hall. Lights off, one screen, shared controller.",
+  report:null, lessons:null, bottlenecks:[]
+ },
+
+ {
+  id:"ps25", club:"gaming", code:"GAME2526055", name:"PlayStation Night (Feb '26)",
+  start:"2026-02-26T20:00", end:"2026-02-27T00:30", venue:"Gaming Room, OBH", alt:"SH-3",
+  equipment:"None requested", budget:2500, spent:2400, expected:60, actual:31,
+  status:"completed", series:"PlayStation Night", poc:"kabir", shadow:null, handover:false,
+  desc:"Couch-play night in the gaming room, first running of the format.",
+  report:{summary:"Low turnout. People turned up expecting a tournament and left when it was casual.",photos:"drive.iiit.ac.in/tgc/ps25",prizes:"None"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2026-02-28", minutes:4, visibility:"public",
+    worked:["The gaming room needs no booking and no budget, so a low-turnout night costs nothing."],
+    broke:[{tag:"footfall",text:"We announced it the day before and did not say it was casual. Half the people who came were expecting a bracket and left."}],
+    different:"Say the format a week ahead, in the announcement, not on the day. Avoid mid-week if anything else is on.",
+    call:[{role:"Gaming room caretaker (OBH basement)",why:"console access and the account the games sit on"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"rew25", club:"asec", code:"ASEC2526031", name:"Rewind '25",
+  start:"2026-02-07T06:30", end:"2026-02-07T11:00", venue:"Main Ground", alt:"Basketball court",
+  equipment:"Sound system, mats", budget:8500, spent:8300, expected:140, actual:148,
+  status:"completed", series:"Rewind", poc:"meher", shadow:null, handover:false,
+  desc:"ASEC's morning throwback-sports meet.",
+  report:{summary:"Ran well. Same format as always.",photos:"drive.iiit.ac.in/asec/rewind25",prizes:"Medals"},
+  lessons:{
+    filledBy:"meher", filledOn:"2026-02-08", minutes:3, visibility:"public",
+    worked:["Nothing changed from the semester before, and that is why it worked."],
+    broke:[{tag:"people",text:"The two of us who knew the rotation order ran the whole morning between us. Nobody else could have taken over."}],
+    different:"Write the rotation order down somewhere other than our heads.",
+    call:[{role:"Grounds caretaker",why:"gate opens at 6:00 only if you ask the night before"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"rew26", club:"asec", code:"ASEC2627009", name:"Rewind '26",
+  start:"2026-09-19T06:30", end:"2026-09-19T11:00", venue:"Main Ground", alt:"Basketball court",
+  equipment:"Sound system, mats", budget:9000, spent:8700, expected:150, actual:162,
+  status:"completed", series:"Rewind", poc:"meher", shadow:"farhan", handover:false,
+  repeatOf:"rew25",
+  declDifferently:"Write the rotation order into the declaration this time so it is not stuck in two people's heads.",
+  held:{verdict:"Partly", note:"We wrote the order into the declaration, but only Farhan and I read it on the day. It is written down now, which is more than last time.", by:"meher"},
+  desc:"ASEC's recurring morning throwback-sports meet. Runs every semester.",
+  report:{summary:"Smooth. Fourth running of the same format.",photos:"drive.iiit.ac.in/asec/rewind26",prizes:"Medals"},
+  lessons:{
+    filledBy:"meher", filledOn:"2026-09-20", minutes:3, visibility:"public",
+    worked:["Rewind works because nothing changes. Same ground, same six games, same 6:30 start. The whole plan is a copy of last semester's declaration.",
+      "Booking the ground for 6:30 means no clash with anything else on campus."],
+    broke:[{tag:"people",text:"Only two of us knew the game rotation order, so the whole morning routed through two people."}],
+    different:"Write the rotation order into the declaration so anyone can run the morning. Keep everything else exactly as it is.",
+    call:[{role:"Grounds caretaker",why:"gate opens at 6:00 only if you ask the night before"}],
+    teamNoteRef:true
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"pick26", club:"asec", code:"ASEC2627016", name:"Pickleball Open",
+  start:"2026-11-07T16:00", end:"2026-11-07T20:00", venue:"Tennis courts", alt:"Basketball court",
+  equipment:"Nets, scoreboards", budget:11000, spent:12900, expected:80, actual:96,
+  status:"completed", series:"Pickleball Open", poc:"meher", shadow:"farhan", handover:false,
+  desc:"First pickleball event on campus. New format, new equipment, new rules.",
+  report:{summary:"Went well on the day. Everything before the day was improvised.",photos:"drive.iiit.ac.in/asec/pickleball26",prizes:"₹3,000"},
+  lessons:{
+    filledBy:"farhan", filledOn:"2026-11-09", minutes:8, visibility:"public",
+    worked:["The test run four days before saved us. We found out the court lines were wrong for pickleball and taped them in advance.",
+      "Writing a one-page rules sheet and pinning it at the court stopped every argument before it started."],
+    broke:[
+      {tag:"people",text:"Nobody on campus umpires pickleball. We asked two tennis players on the morning and they learned the scoring from the rules sheet during the first match."},
+      {tag:"equipment",text:"We bought four paddles assuming people had their own. They did not. Half the matches ran on two paddles passed between players."},
+      {tag:"approvals",text:"We went ₹1,900 over because the paddles weren't in the declared budget. CC asked about it in the report."}
+    ],
+    different:"For any new sport: write the rules sheet first, do one test run, and find the umpire before the poster goes up. Assume nobody owns the equipment.",
+    call:[{role:"Sports office equipment desk",why:"nets and scoreboards; paddles are not stocked"},
+      {role:"ASEC alum group (WhatsApp)",why:"two of them umpire club-level and will come if asked a week out"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"clay26", club:"art", code:"ARTS2627007", name:"Clay Magnet",
+  start:"2026-08-30T15:00", end:"2026-08-30T19:00", venue:"Art Room + corridor", alt:"SH-2",
+  equipment:"Tables, tarpaulin", budget:8000, spent:13500, expected:70, actual:198,
+  status:"completed", series:"Clay Magnet", poc:"tanvi", shadow:"priya", handover:false,
+  desc:"Drop-in clay workshop. Open to everyone, no registration.",
+  report:{summary:"Three times the expected turnout. Ran out of clay in the first hour.",photos:"drive.iiit.ac.in/arts/clay26",prizes:"None"},
+  lessons:{
+    filledBy:"tanvi", filledOn:"2026-09-01", minutes:7, visibility:"public",
+    worked:["No registration meant no barrier — that's why 200 people came. Keep that.",
+      "Putting tarpaulin down before anyone arrived saved us an argument with housekeeping."],
+    broke:[
+      {tag:"footfall",text:"We planned for 60–70 and 198 came. Open workshops with no registration cannot be sized from last year's number."},
+      {tag:"equipment",text:"We ran out of clay 50 minutes in. I left the event and went to the market to buy more with my own money. The event ran without a coordinator for an hour."},
+      {tag:"approvals",text:"The extra clay was ₹5,500 over the declared budget and took six weeks to reimburse."}
+    ],
+    different:"For a no-registration workshop, budget for double the expected number and keep the receipts. Never let the only coordinator be the one who goes to buy supplies — send a member with cash and a list.",
+    call:[{role:"Art Society store contact (Begumpet pottery supply)",why:"delivers same day if ordered before 11am"},
+      {role:"CC finance coordinator",why:"pre-approval for a contingency line so you're not paying out of pocket"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"unp26", club:"music", code:"MUSC2627005", name:"Unplugged",
+  start:"2026-07-25T18:30", end:"2026-07-25T22:00", venue:"Amphitheatre", alt:"Himalaya 103",
+  equipment:"Sound system, mics, lights", budget:18000, spent:17200, expected:200, actual:110,
+  status:"completed", series:"Unplugged", poc:"dev", shadow:null, handover:false,
+  desc:"Open-air acoustic night at the amphitheatre.",
+  report:{summary:"Rain from 19:10. We moved indoors at 20:05 and lost most of the audience in between.",photos:"drive.iiit.ac.in/music/unplugged26",prizes:"None"},
+  lessons:{
+    filledBy:"dev", filledOn:"2026-07-27", minutes:6, visibility:"public",
+    worked:["We had Himalaya 103 listed as the alternate on the declaration, so the room was ours to take. That part worked."],
+    broke:[
+      {tag:"weather",text:"It rained. Forecast had said it would. We had no rule for when to call it, so five of us argued for 55 minutes while the equipment sat under a tarp."},
+      {tag:"equipment",text:"Moving a full sound setup indoors mid-event takes 40 minutes with six people. Nobody had ever timed it."}
+    ],
+    different:"Agree the call before the event: one named person decides, and the cutoff is a time, not a feeling. Ours is now 'if it's raining at T-60, we're indoors'. Do a dry run of the indoor setup once.",
+    call:[{role:"Sound vendor (the one CC uses for Felicity)",why:"will send two extra hands for an indoor move if told the same day"},
+      {role:"Amphitheatre caretaker",why:"tarpaulin and the covered store room next to the stage"}]
+  },
+  bottlenecks:[]
+ },
+
+ /* ---------- UPCOMING / PLANNING ---------- */
+ {
+  id:"coop27", club:"gaming", code:"GAME2627031", name:"Co-Opium @ Felicity '27",
+  start:"2027-02-13T15:00", end:"2027-02-13T22:00", venue:"Himalaya 105", alt:"Amphitheatre",
+  equipment:"Projectors, AC's, sound", budget:24000, spent:null, expected:260, actual:null,
+  status:"approved", series:"Co-Opium", poc:"riya", shadow:"ishaan",
+  shadowTasks:["venue","approvals"], handover:false, repeatOf:"coop26",
+  declDifferently:"Get the Felicity schedule before we fix our slot, and ask the Felicity finance lead in writing which budget line we are on before filing anything.",
+  desc:"The club's co-op gaming slot inside Felicity '27.",
+  report:null, lessons:null,
+  bottlenecks:[
+    {id:"b1", by:"ishaan", on:"2026-11-26T21:40", tag:"venue", open:true,
+     text:"Himalaya 105 shows as blocked for 13 Feb on the venue sheet — Felicity main stage has it. Our alternate (Amphitheatre) seats 120 and we've declared 260. Do I move the date or fight for the hall? I don't know who decides this.",
+     comments:[]},
+    {id:"b2", by:"riya", on:"2026-11-20T18:05", tag:"approvals", open:false,
+     text:"Felicity finance says our ₹24,000 might come off the fest budget, not ours. Nobody can tell me which.",
+     comments:[{by:"kabir",on:"2026-11-21T09:30",text:"This happened to us in '26 too — it's in the Co-Opium '26 lessons. Ask the Felicity finance lead directly, in writing, before you file anything. Last year we filed twice. If it's on the fest line, CC still wants it declared but won't allocate against it."}]}
+  ]
+ },
+ {
+  id:"rew27", club:"asec", code:"ASEC2627028", name:"Rewind '27",
+  start:"2027-02-06T06:30", end:"2027-02-06T11:00", venue:"Main Ground", alt:"Basketball court",
+  equipment:"Sound system, mats", budget:9500, spent:null, expected:160, actual:null,
+  status:"approved", series:"Rewind", poc:"meher", shadow:"farhan",
+  shadowTasks:["venue","eventday"], handover:false, repeatOf:"rew26",
+  declDifferently:"Write the game rotation order into the declaration so the morning does not route through two people.",
+  desc:"ASEC's recurring morning throwback-sports meet.",
+  report:null, lessons:null, bottlenecks:[]
+ },
+ {
+  id:"sketch26", club:"art", code:"ARTS2627021", name:"Sketch Night",
+  start:"2026-12-12T18:00", end:"2026-12-12T21:00", venue:"Art Room", alt:"SH-2",
+  equipment:"Tables", budget:3500, spent:null, expected:50, actual:null,
+  status:"pending", series:"Sketch Night", poc:"tanvi", shadow:"priya",
+  shadowTasks:["budget","eventday"], handover:false,
+  desc:"Quiet drawing session, bring your own pad.",
+  report:null, lessons:null,
+  bottlenecks:[{id:"b3", by:"priya", on:"2026-11-29T14:20", tag:"footfall", open:true,
+    text:"Clay Magnet got 198 people when we expected 70. Sketch Night is also no-registration. Do I declare 50 or 150? If I declare 150 the budget looks huge.",
+    comments:[]}]
+ },
+ {
+  id:"unp27", club:"music", code:"MUSC2627024", name:"Unplugged '27",
+  start:"2027-02-15T18:30", end:"2027-02-15T22:00", venue:"Amphitheatre", alt:"Himalaya 103",
+  equipment:"Sound system, mics, lights", budget:19000, spent:null, expected:220, actual:null,
+  status:"approved", series:"Unplugged", poc:"dev", shadow:"priya",
+  shadowTasks:["venue","budget","eventday"], handover:false, repeatOf:"unp26",
+  declDifferently:"One named person makes the rain call, and the cutoff is a time: if it is raining at T-60 we are indoors. Dry run of the indoor setup beforehand.",
+  desc:"Open-air acoustic night, Felicity edition.",
+  report:null, lessons:null, bottlenecks:[]
+ }
+];
+
+/* club-only team notes (people management handover) */
+let TEAMNOTES = {
+  gaming:{updated:"2026-10-09", by:"riya", text:
+`How to work well with each person in TGC. Written for whoever coordinates next.
+
+Nikhil \u2014 at his best building and fixing things. Give him the technical half of an event and he will do it well. He likes a single clear ask rather than a list, so pair him with someone who holds the logistics and deadlines.
+
+Aarushi (UG2) \u2014 our design person, and currently the only one. Works best with two weeks' notice and a clear brief. She is not on the club WhatsApp, so reach her by direct message.
+
+Ishaan (UG2) \u2014 asks good, specific questions, but one to one rather than in a group. A short message after a meeting gets more out of him than asking in the thread.
+
+For the Student Life Office, ASEC's coordinators file something most weeks and know the process well. Asking them first saves a trip.
+
+The gaming room caretaker answers a phone call, not a message.
+
+Keep the Infinium core team's scheduling thread separate from ours \u2014 one combined thread in September got long and hard to follow for everyone.`},
+  asec:{updated:"2026-11-10", by:"meher", text:
+`How to work well with each person in ASEC.
+
+Farhan \u2014 excellent on the day itself: calm, good with people, happy to improvise. Earlier stages suit him less, so give him event-day ownership and keep the week-before tasks with someone who likes planning ahead.
+
+The grounds caretaker opens the gate at 6:00 if asked in person the evening before.
+
+Two alums umpire at club level and are glad to come if asked about a week ahead.`},
+  art:{updated:"2026-09-02", by:"tanvi", text:
+`How to work well with each person in Art Society.
+
+Priya (UG2) \u2014 steady with a room full of people and good at keeping a session moving on her own. Worth giving her the floor while someone else handles supplies.
+
+The pottery supplier in Begumpet delivers same-day if the order is in before 11am.
+
+A standing rule rather than a person: the only coordinator present should never be the one who leaves to buy supplies. Send a member with cash and a list.`},
+  music:{updated:"2026-07-28", by:"dev", text:
+`How to work well with each person in Music Club.
+
+Aarav \u2014 our previous coordinator, still happy to be asked and usually answers within the hour. Worth asking early rather than once something has gone wrong.
+
+The sound vendor prefers a phone call to a message, and will send two extra hands for an indoor move if told the same day.
+
+For open-air events: one named person makes the rain call, agreed before the day. Leaving it to the group cost us an hour this year.`}
+};
+
+/* club-only internal meetings */
+let MEETINGS = [
+  {id:"m1",club:"gaming",date:"2026-12-02T21:00",title:"Weekly team meet",place:"Gaming Room"},
+  {id:"m2",club:"gaming",date:"2026-12-09T21:00",title:"Weekly team meet",place:"Gaming Room"},
+  {id:"m3",club:"gaming",date:"2026-12-16T21:00",title:"Felicity '27 planning",place:"H-205"},
+  {id:"m4",club:"gaming",date:"2026-12-23T21:00",title:"Weekly team meet",place:"Gaming Room"},
+  {id:"m5",club:"asec",date:"2026-12-04T20:00",title:"Rewind '27 split-up",place:"Main Ground"},
+  {id:"m6",club:"art",date:"2026-12-08T19:00",title:"Sketch Night prep",place:"Art Room"},
+  {id:"m7",club:"music",date:"2026-12-11T20:30",title:"Unplugged '27 line-up",place:"SH-1"},
+  {id:"m8",club:"gaming",date:"2027-01-06T21:00",title:"Handover planning — UG2 shortlist",place:"Gaming Room"},
+];
+
+/* campus-wide fixtures */
+const FESTS = [
+  {name:"Infinium '26 (tech fest)",from:"2026-10-02",to:"2026-10-04"},
+  {name:"Felicity '27",from:"2027-02-12",to:"2027-02-15"},
+];
+</script>
+<script>
+/* ============================================================
+   STATE + HELPERS
+   ============================================================ */
+let ME = "riya";
+let ROUTE = ["home"];
+let CALCURSOR = new Date(2026,11,1);
+let CALFILTER = {club:"all", past:true, up:true, meet:true};
+let CALVIEW = (window.innerWidth<=900) ? "list" : "month";
+let NAVOPEN = {events:true};
+let MANAGE4M = true;
+let MDSEARCH = false;
+let DRAFT = {};
+
+const me = () => PEOPLE[ME];
+const P   = id => PEOPLE[id] || {name:"—",init:"?",color:"#919EAB",role:""};
+const C   = id => CLUBS[id] || {name:"—",short:"—",color:"#919EAB"};
+const ev  = id => EVENTS.find(e=>e.id===id);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $   = id => document.getElementById(id);
+
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function d(s){ return new Date(s); }
+function fdate(s){ const x=d(s); return x.getDate()+" "+MON[x.getMonth()]+" "+x.getFullYear(); }
+function fshort(s){ const x=d(s); return x.getDate()+" "+MON[x.getMonth()]+" '"+String(x.getFullYear()).slice(2); }
+function ftime(s){ const x=d(s); let h=x.getHours(),m=x.getMinutes(); const ap=h>=12?"PM":"AM";
+  h=h%12||12; return h+":"+String(m).padStart(2,"0")+" "+ap; }
+function isPast(e){ return d(e.end||e.start) < TODAY; }
+function yearsAgo(s){ const yr=d(s).getFullYear(); const n=2026-yr; return n<=0?"this year":(n===1?"last year":n+" years ago"); }
+
+function canSeeClub(clubId){ return me().club===clubId; }
+function visibleLessons(e){
+  if(!e.lessons) return null;
+  if(e.lessons.visibility==="club" && !canSeeClub(e.club)) return null;
+  return e.lessons;
+}
+function myClubEvents(){ return EVENTS.filter(e=>e.club===me().club); }
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("on"),2600); }
+
+function openSide(){ $("side").classList.add("open"); $("scrim").classList.add("on"); document.body.classList.add("sideopen"); }
+function closeSide(){ $("side").classList.remove("open"); $("scrim").classList.remove("on"); document.body.classList.remove("sideopen"); }
+
+function go(){ ROUTE=[...arguments]; closeSide(); window.scrollTo(0,0); render(); }
+function modal(html){ $("modalbx").innerHTML=html; $("modal").classList.add("on"); }
+function closeModal(){ $("modal").classList.remove("on"); }
+$("modal") && $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+
+function openPersona(){
+  const ids=["riya","kabir","ishaan","meher","tanvi","dev"];
+  modal(`<h3>Who are you testing as?</h3>
+  <p class="sm mut" style="margin-top:6px">Prototype scaffolding — the real site uses your CAS login. Switching changes what you can see and do.</p>
+  <div style="margin-top:14px">`+ids.map(id=>{const p=PEOPLE[id];return `
+    <div class="row" style="padding:11px 12px;border:1px solid ${id===ME?'rgba(30,195,189,.5)':'var(--line)'};
+      border-radius:10px;margin-bottom:8px;cursor:pointer;background:${id===ME?'var(--teal-soft)':'transparent'}"
+      onclick="setMe('${id}')">
+      <div class="cmt"><div class="av" style="background:${p.color}">${p.init}</div></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:14px">${esc(p.name)}</div>
+        <div class="xs mut">${esc(p.role)} · ${esc(C(p.club).short)} · ${p.year}</div>
+        ${p.note?`<div class="xs mut" style="margin-top:3px;font-style:italic">${esc(p.note)}</div>`:""}
+      </div>
+    </div>`}).join("")+`</div>
+  <button class="btn grey" style="width:100%" onclick="closeModal()">Close</button>`);
+}
+function setMe(id){ ME=id; closeModal(); toast("Now viewing as "+PEOPLE[id].name); render(); }
+
+/* ---------------- tester task panel ---------------- */
+const TASKS = [
+  {id:1,t:"Find what broke at last year's <b>Insert Token</b> and what the team said to do differently.",target:"10 min",jump:()=>go("lessons")},
+  {id:2,t:"Declare a <b>recurring event</b> — turn on the Recurring switch, pick the previous edition, read the read-back.",target:"—",jump:()=>go("newevent")},
+  {id:3,t:"Fill in the <b>lessons section</b> for a past event.",target:"10 min",jump:()=>go("report","req26")},
+  {id:4,t:"Set up a <b>junior-led event</b> with a shadow and a supervising senior.",target:"—",jump:()=>go("newevent")},
+  {id:5,t:"As a senior, <b>comment on a junior's bottleneck</b>.",target:"—",jump:()=>{ if(ME!=="kabir"&&ME!=="riya"){setMe("kabir");} go("manageevent","coop27"); }},
+];
+let TSTATE = TASKS.map(t=>({id:t.id,running:false,ms:0,done:false,t0:0}));
+let TPMIN = true;
+
+function toggleTP(){ TPMIN=!TPMIN; $("tp").classList.toggle("min",TPMIN);
+  $("tpcar").innerHTML = TPMIN?"&#9656;":"&#9662;"; }
+function tstart(i){ const s=TSTATE[i];
+  TSTATE.forEach((x,j)=>{ if(j!==i&&x.running){x.ms+=Date.now()-x.t0;x.running=false;} });
+  if(s.running){ s.ms+=Date.now()-s.t0; s.running=false; }
+  else { s.t0=Date.now(); s.running=true; }
+  drawTP(); }
+function tdone(i){ const s=TSTATE[i]; if(s.running){s.ms+=Date.now()-s.t0;s.running=false;}
+  s.done=!s.done; drawTP(); }
+function fms(ms){ const sec=Math.floor(ms/1000); return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); }
+function drawTP(){
+  $("tpbody").innerHTML = TASKS.map((t,i)=>{ const s=TSTATE[i];
+    const live = s.ms + (s.running?Date.now()-s.t0:0);
+    return `<div class="tk ${s.done?'done':''}">
+      <div class="n">${s.done?"&#10003;":t.id}</div>
+      <div class="tx">${t.t}
+        <div class="row" style="gap:6px;margin-top:6px">
+          <span class="tm">${fms(live)}</span>
+          ${t.target!=="—"?`<span class="xs mut">target ${t.target}</span>`:""}
+          <span style="flex:1"></span>
+          <button onclick="tstart(${i})">${s.running?"&#10073;&#10073;":"&#9654;"}</button>
+          <button onclick="tdone(${i})">${s.done?"undo":"done"}</button>
+          <button class="go" onclick="TASKS[${i}].jump()">go</button>
+        </div>
+      </div>
+    </div>`;}).join("");
+  $("tpdone").textContent = TSTATE.filter(s=>s.done).length+"/5";
+}
+setInterval(()=>{ if(TSTATE.some(s=>s.running)) drawTP(); },1000);
+
+
+/* ---- monochrome line icons (stroke = currentColor) ---- */
+const SVG = {
+ home:'<path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ trophy:'<path d="M6 4h12v4a6 6 0 0 1-12 0z"/><path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3"/><path d="M9 20h6M12 14v6"/>',
+ users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M17 6a3 3 0 0 1 0 6M18 20c0-2.5-1-4-2.5-4.6"/>',
+ ticket:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M8 6v12M16 6v12"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20v6H6.5A2.5 2.5 0 0 1 4 19.5z"/>',
+ medal:'<circle cx="12" cy="15" r="5"/><path d="M8.5 11 6 2h12l-2.5 9"/>',
+ image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/>',
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+ check:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="m8 12 3 3 5-6"/>',
+ alert:'<path d="M12 3.5 22 20H2z"/><path d="M12 10v4M12 17.3v.2"/>',
+ lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.2"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.2M3.5 12h.2M3.5 18h.2"/>',
+ doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+ down:'<path d="M12 3v12M7 11l5 5 5-5M4 20h16"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
+};
+function ic(n){ return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" '+
+  'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(SVG[n]||"")+'</svg>'; }
+
+/* ---------------- nav ---------------- */
+function navItem(ic_,label,route,opts){
+  opts=opts||{};
+  const on = ROUTE[0]===route;
+  return `<div class="nav ${on?'on':''} ${opts.sub?'sub':''}" onclick="go('${route}')">
+    <span class="ic">${ic_}</span><span>${label}</span>
+    ${opts.badge?`<span class="cnt">${opts.badge}</span>`:""}</div>`;
+}
+function navParent(ic_,label,key,open){
+  return `<div class="nav" onclick="NAVOPEN['${key}']=!NAVOPEN['${key}'];drawNav()">
+    <span class="ic">${ic_}</span><span>${label}</span>
+    <span class="cv">${open?"&#9652;":"&#9662;"}</span></div>`;
+}
+function openBottleneckCount(){
+  return EVENTS.filter(e=>e.club===me().club)
+    .reduce((n,e)=>n+(e.bottlenecks||[]).filter(b=>b.open).length,0);
+}
+function drawNav(){
+  const ob = openBottleneckCount();
+  const evOpen = NAVOPEN.events;
+  $("navbox").innerHTML =
+    /* ---- general: identical for coordinators and everyone else, as on the real site ---- */
+    navItem(ic("home"),"Home","home")+
+    navItem(ic("trophy"),"Clubs Council","cc")+
+    navItem(ic("users"),"Student Bodies","bodies")+
+    navParent(ic("ticket"),"Events","events",evOpen)+
+    (evOpen ? navItem(ic("list"),"List Of Events","events",{sub:true})+
+              navItem(ic("cal"),"Calendar","calendar",{sub:true}) : "")+
+    navItem(ic("medal"),"Achievements","ach")+
+    navItem(ic("image"),"Gallery","gallery")+
+    navItem(ic("doc"),"Important Docs","docs")+
+
+    /* ---- everything club-specific lives here ---- */
+    `<div class="navgrp">MANAGE &middot; ${esc(C(me().club).short)}</div>`+
+    navItem(ic("target"),"Club/Student Body","clubmanage")+
+    navItem(ic("check"),"Events List/Status","manage")+
+    navItem(ic("book"),"Lessons","lessons")+
+    navItem(ic("alert"),"Bottlenecks","bottlenecks",{badge:ob||0})+
+    navItem(ic("lock"),"How to work well","teamnote")+
+    navItem(ic("users"),"Members","members")+
+
+    `<div class="navgrp">PROTOTYPE</div>`+
+    navItem(ic("info"),"About this prototype","about");
+}
+</script>
+<script>
+/* ============================================================
+   SHARED RENDER BITS
+   ============================================================ */
+function why(txt){ return `<div class="why"><span>&#9432;</span><div>${txt}</div></div>`; }
+function tagEl(t){ return `<span class="tag t-${t}">${t}</span>`; }
+function audChips(){ return `<span class="aud a1">UG 1</span><span class="aud a2">UG 2</span>
+  <span class="aud a3">UG 3</span><span class="aud a4">UG 4+</span><span class="aud a5">PG</span>
+  <span class="aud a6">Faculty</span><span class="aud a7">Staff</span>`; }
+
+function evCard(e){
+  const l=visibleLessons(e), c=C(e.club);
+  const marks=[
+    l?`<span style="color:var(--teal)">Lessons &rarr;</span>`
+      :(isPast(e)?`<span class="mut">No lessons recorded</span>`:`<span style="color:var(--green)">Upcoming</span>`),
+    e.handover?`<span style="color:var(--violet)">Junior-led event</span>`:""
+  ].filter(Boolean).join(`<span class="mut"> &middot; </span>`);
+  return `<div class="evcard" onclick="go('event','${e.id}')">
+    <div class="po" style="background:linear-gradient(150deg,${c.color},#15202a)">
+      <div class="po-in">
+        <div class="ti">${esc(e.name)}</div>
+        <div class="dt">${fshort(e.start)} &middot; ${esc(c.short)}</div>
+      </div>
+    </div>
+    <div class="bd"><div class="xs" style="font-weight:700">${marks}</div></div>
+  </div>`;
+}
+
+function firstBreak(l){ return (l && !l.nothingBroke && l.broke && l.broke.length) ? l.broke[0] : null; }
+
+function heldBlock(e){
+  if(!e.held) return "";
+  const prev=e.repeatOf?ev(e.repeatOf):null;
+  const col=e.held.verdict==="Yes"?"var(--green)":(e.held.verdict==="No"?"var(--red)":"var(--amber)");
+  return `<div class="lsn" style="border-color:${col}">
+    <div class="hd">DID IT HOLD? &mdash; <span style="color:${col}">${esc(e.held.verdict).toUpperCase()}</span></div>
+    ${prev?`<div class="xs mut" style="margin-bottom:6px">Against what ${esc(prev.name)} said to do differently${e.declDifferently?", and the answer given at declaration":""}.</div>`:""}
+    ${e.declDifferently?`<div class="sm" style="margin-bottom:6px"><b>Planned:</b> ${esc(e.declDifferently)}</div>`:""}
+    ${e.held.note?`<div class="sm"><b>What happened:</b> ${esc(e.held.note)}</div>`:""}
+  </div>`;
+}
+
+function lessonsBlock(e,opts){
+  opts=opts||{};
+  const l=visibleLessons(e);
+  if(!l){
+    if(e.lessons) return `<div class="banner amber"><div class="bt">Lessons are club-only</div>
+      <div class="sm">${esc(C(e.club).name)} marked this event's lessons visible to their own coordinators and members only.</div></div>`;
+    if(!isPast(e)) return "";
+    return `<div class="banner red"><div class="bt">No lessons recorded</div>
+      <div class="sm">This event finished without a lessons entry. Under the proposed rule the post-event report cannot be submitted without one.</div></div>`;
+  }
+  const who=P(l.filledBy);
+  return `
+  <div class="card">
+    <div class="spread" style="margin-bottom:14px">
+      <h3>Lessons</h3>
+      <div class="xs" style="color:${l.visibility==='public'?'var(--teal)':'var(--mut)'};font-weight:700">
+        ${l.visibility==='public'?'Public':'Club-only'}${l.backfilled?' &middot; back-filled':''}</div>
+    </div>
+    <div class="xs mut" style="margin:-6px 0 16px">Filled by ${esc(who.name)} on ${fdate(l.filledOn)} · took ${l.minutes} min</div>
+
+    ${heldBlock(e)}
+
+    <div class="lsn good"><div class="hd">WHAT WORKED</div><ul>${l.worked.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+
+    ${l.nothingBroke?`<div class="lsn" style="border-color:var(--mut)">
+      <div class="hd">WHAT BROKE</div>
+      <div class="mut">Nothing broke this time \u2014 recorded deliberately, not skipped.</div></div>`
+     :`<div class="lsn bad"><div class="hd">WHAT BROKE</div><ul>${l.broke.map(b=>
+      `<li>${tagEl(b.tag)} ${esc(b.text)}</li>`).join("")}</ul></div>`}
+
+    <div class="lsn diff"><div class="hd">WHAT WE'D DO DIFFERENTLY</div><div>${esc(l.different)}</div></div>
+
+    <div class="lsn call"><div class="hd">WHO THE NEXT ORGANISER SHOULD CALL</div><ul>${l.call.map(c=>
+      `<li><b>${esc(c.role)}</b> <span class="mut">— ${esc(c.why)}</span></li>`).join("")}</ul>
+      <div class="xs mut" style="margin-top:6px">Roles, not personal numbers — so the entry survives the person leaving.</div></div>
+
+    ${l.shadowLine?`<div class="lsn" style="border-color:var(--violet)">
+      <div class="hd">SHADOW'S LINE — ${esc(P(l.shadowLine.by).name).toUpperCase()}</div>
+      <div>${esc(l.shadowLine.text)}</div></div>`:""}
+
+    ${opts.why?why(`<b>Why this exists.</b> Whatever a required form asks for gets recorded, and nothing else does — the current CC report has no place for lessons. In the retrieval test a coordinator found last year's budget, rules and report in 1–6 minutes, and <b>found no written lessons at all</b>.`):""}
+  </div>`;
+}
+
+function bottleneckCard(e,b,i){
+  const by=P(b.by);
+  const canComment = me().role.indexOf("Advisor")>=0 || me().role==="Coordinator";
+  return `<div class="card" style="border-color:${b.open?'rgba(255,193,7,.35)':'var(--line)'}">
+    <div class="cmt">
+      <div class="av" style="background:${by.color}">${by.init}</div>
+      <div class="bx">
+        <div class="mt">${esc(by.name)} · ${esc(by.year)} · ${fdate(b.on)} ${ftime(b.on)} ${tagEl(b.tag)}
+          ${b.open?`<span class="chip amber" style="margin-left:4px">Open</span>`:`<span class="chip green" style="margin-left:4px">Answered</span>`}</div>
+        <div class="bb">${esc(b.text)}</div>
+      </div>
+    </div>
+    <div style="padding-left:43px">
+      ${(b.comments||[]).map(c=>{const p=P(c.by);return `
+        <div class="cmt senior">
+          <div class="av" style="background:${p.color}">${p.init}</div>
+          <div class="bx"><div class="mt">${esc(p.name)} · ${esc(p.role)} · ${fdate(c.on)}</div>
+          <div class="bb">${esc(c.text)}</div></div>
+        </div>`}).join("")}
+      ${canComment?`
+        <div class="row" style="align-items:stretch;gap:8px;margin-top:4px">
+          <input class="inp" id="bc_${b.id}" placeholder="Reply as ${esc(me().name)} — seniors and ex-coordinators see these">
+          <button class="btn" onclick="addComment('${e.id}','${b.id}')">Reply</button>
+        </div>`:`<div class="xs mut">Only coordinators, seniors and ex-coordinators can reply.</div>`}
+    </div>
+  </div>`;
+}
+function addComment(eid,bid){
+  const e=ev(eid); const b=e.bottlenecks.find(x=>x.id===bid);
+  const inp=$("bc_"+bid); const txt=(inp.value||"").trim();
+  if(!txt){ inp.classList.add("bad"); toast("Write a reply first"); return; }
+  b.comments.push({by:ME,on:new Date().toISOString(),text:txt});
+  b.open=false;
+  toast("Reply posted — "+P(b.by).name+" is notified");
+  render();
+}
+
+/* ============================================================
+   VIEWS
+   ============================================================ */
+function vHome(){
+  const up=EVENTS.filter(e=>!isPast(e)).sort((a,b)=>d(a.start)-d(b.start));
+  const pa=EVENTS.filter(isPast).sort((a,b)=>d(b.start)-d(a.start));
+  const mix=[...up.slice(0,4),...pa.slice(0,8)];
+  return `
+  <div class="hero" onclick="go('events')">
+    <div class="hero-in">
+      <h2>Unrestricted Fun!</h2>
+      <div class="sm">Join in on fun events.</div>
+    </div>
+  </div>
+
+  <div class="spread" style="margin:26px 0 12px">
+    <h2>Upcoming &amp; Recent Events</h2>
+    <span class="sm" style="color:var(--teal);cursor:pointer;font-weight:700" onclick="go('events')">View All &rsaquo;</span>
+  </div>
+  <div class="grid g3">${mix.map(evCard).join("")}</div>
+
+  <div class="spread" style="margin:30px 0 12px">
+    <h2>Lessons from past events</h2>
+    <span class="sm" style="color:var(--teal);cursor:pointer;font-weight:700" onclick="go('calendar')">Open the calendar &rsaquo;</span>
+  </div>
+  <div class="card">
+    <div class="sm mut">Every completed event now carries what worked, what broke and who to call next time.
+    Anyone can read the public ones.</div>
+    <div style="margin-top:10px"><button class="btn ghost sm" onclick="go('calendar')">See past events and their lessons</button></div>
+    <div class="grid g3" style="margin-top:14px">
+      ${pa.filter(e=>visibleLessons(e)).slice(0,3).map(e=>`
+        <div class="card" style="margin:0;cursor:pointer;background:rgba(145,158,171,.06);box-shadow:none" onclick="go('event','${e.id}')">
+          <div style="font-weight:700;font-size:14px">${esc(e.name)}</div>
+          <div class="xs mut" style="margin-bottom:8px">${esc(C(e.club).short)} &middot; ${fshort(e.start)}</div>
+          ${(()=>{const b=firstBreak(e.lessons);
+          return b?`<div class="sm">${tagEl(b.tag)} ${esc(b.text.slice(0,90))}&hellip;</div>`
+                  :`<div class="sm mut">Nothing broke \u2014 see what worked.</div>`;})()}
+        </div>`).join("")}
+    </div>
+  </div>
+  `;
+}
+
+/* ---- the club's own dashboard: lives under MANAGE, not on the site home ---- */
+function vClubHome(){
+  const c=C(me().club);
+  const mine=myClubEvents();
+  const past=mine.filter(isPast).sort((a,b)=>d(b.start)-d(a.start));
+  const up=mine.filter(e=>!isPast(e)).sort((a,b)=>d(a.start)-d(b.start));
+  const withL=past.filter(e=>e.lessons).length;
+  const ob=openBottleneckCount();
+  const nextUp=up[0];
+  const prior = nextUp ? EVENTS.filter(e=>e.series===nextUp.series&&isPast(e)&&e.lessons)
+      .sort((a,b)=>d(b.start)-d(a.start))[0] : null;
+  const shadows = mine.filter(e=>!isPast(e)&&!e.shadow).length;
+  const checks = mine.filter(e=>e.held);
+  const heldYes = checks.filter(e=>e.held.verdict==="Yes").length;
+
+  return `
+  <h1>${esc(c.name)}</h1>
+  <div class="sm mut" style="margin:4px 0 20px">Your club's own page. Signed in as ${esc(me().name)} &middot; ${esc(me().role)}.</div>
+
+  <div class="grid g3">
+    <div class="stat"><div class="v">${past.length}</div><div class="l">PAST EVENTS ON RECORD</div></div>
+    <div class="stat"><div class="v" style="color:${withL===past.length?'var(--teal)':'var(--amber)'}">${withL}/${past.length}</div><div class="l">WITH LESSONS WRITTEN</div></div>
+    <div class="stat"><div class="v" style="color:${ob?'var(--amber)':'var(--txt)'}">${ob}</div><div class="l">OPEN BOTTLENECKS</div></div>
+    ${checks.length?`<div class="stat"><div class="v">${heldYes} of ${checks.length}</div><div class="l">CHANGES THAT HELD</div></div>`:""}
+  </div>
+  ${checks.length?`<div class="card" style="margin-top:16px">
+    <div class="sect" style="margin:0 0 10px">DID IT HOLD?</div>
+    ${checks.sort((a,b)=>d(b.start)-d(a.start)).map(e=>{
+      const col=e.held.verdict==="Yes"?"var(--green)":(e.held.verdict==="No"?"var(--red)":"var(--amber)");
+      return `<div class="spread" style="padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer" onclick="go('event','${e.id}')">
+        <div style="flex:1;min-width:200px"><b>${esc(e.name)}</b>
+          <div class="xs mut">${esc(e.held.note.slice(0,110))}${e.held.note.length>110?"\u2026":""}</div></div>
+        <span style="color:${col};font-weight:700;font-size:13px">${esc(e.held.verdict)}</span>
+      </div>`;}).join("")}
+    ${why(`<b>Why this exists.</b> The project promises recurring failures are <b>anticipated instead of rediscovered</b>. This is the measurement of that claim \u2014 whether last year's fix actually held.`)}
+  </div>`:""}
+
+  ${nextUp?`
+  <div class="sect">NEXT UP</div>
+  <div class="card">
+    <div class="spread">
+      <div>
+        <h3>${esc(nextUp.name)}</h3>
+        <div class="sm mut">${fdate(nextUp.start)} &middot; ${esc(nextUp.venue)} &middot; ${esc(nextUp.code)}</div>
+      </div>
+      <button class="btn ghost sm" onclick="go('manageevent','${nextUp.id}')">Open</button>
+    </div>
+    ${prior?`
+    <div class="banner teal" style="margin-top:14px">
+      <div class="bt">You ran this before &mdash; ${fshort(prior.start)}</div>
+      <div class="sm">${(()=>{const b=firstBreak(prior.lessons);
+        return b?esc(b.text):esc(prior.lessons.different);})()}</div>
+      <div style="margin-top:10px"><button class="btn sm" onclick="go('event','${prior.id}')">Read all lessons from ${esc(prior.name)}</button></div>
+    </div>`:""}
+  </div>`:""}
+
+  ${ob?`
+  <div class="sect">SOMEONE IS STUCK</div>
+  ${EVENTS.filter(e=>e.club===me().club).flatMap(e=>(e.bottlenecks||[]).filter(b=>b.open).map(b=>`
+    <div class="card" style="border-color:rgba(255,193,7,.35)">
+      <div class="spread">
+        <div style="flex:1;min-width:200px">
+          <div class="xs mut">${esc(P(b.by).name)} &middot; ${esc(e.name)} ${tagEl(b.tag)}</div>
+          <div class="sm" style="margin-top:5px">${esc(b.text.slice(0,150))}${b.text.length>150?"\u2026":""}</div>
+        </div>
+        <button class="btn ghost sm" onclick="go('manageevent','${e.id}')">Reply</button>
+      </div>
+    </div>`)).join("")}
+  ${why(`<b>Why this exists.</b> Seniors said juniors reached out less than needed and they couldn't see the exact problem. Help arrives after failure. This puts the problem where a senior will trip over it.`)}
+  `:""}
+
+  ${(past.length-withL)||shadows?`
+  <div class="sect">OUTSTANDING</div>
+  <div class="card">
+    ${past.filter(e=>!e.lessons).map(e=>`
+      <div class="spread" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <div><b>${esc(e.name)}</b> <span class="xs mut">&mdash; report filed without lessons</span></div>
+        <button class="btn sm" onclick="go('report','${e.id}')">Fill lessons</button>
+      </div>`).join("")}
+    ${mine.filter(e=>!isPast(e)&&!e.shadow).map(e=>`
+      <div class="spread" style="padding:9px 0;border-bottom:1px solid var(--line)">
+        <div><b>${esc(e.name)}</b> <span class="xs mut">&mdash; no UG2 shadow named</span></div>
+        <button class="btn ghost sm" onclick="go('manageevent','${e.id}')">Open</button>
+      </div>`).join("")}
+  </div>`:""}
+
+  <div class="sect">CLUB DETAILS</div>
+  <div class="card">
+    <div class="fld"><label class="f">NAME</label><input class="inp" readonly value="${esc(c.name)}"></div>
+    <div class="fld"><label class="f">TAGLINE</label><input class="inp" readonly value="${esc(c.tag||"")}"></div>
+    <div class="sm mut">Description, socials and logo live here on the real site &mdash; unchanged by this concept.</div>
+  </div>
+
+  <div class="sect">RECENT EVENTS</div>
+  <div class="grid g3">${past.slice(0,6).map(evCard).join("")}</div>
+  `;
+}
+
+function vEvents(){
+  const q=(DRAFT.evq||"").toLowerCase();
+  const fc=DRAFT.evclub||"all";
+  let list=EVENTS.filter(e=>(fc==="all"||e.club===fc));
+  if(q) list=list.filter(e=>(e.name+" "+e.desc+" "+C(e.club).name).toLowerCase().includes(q));
+  const up=list.filter(e=>!isPast(e)).sort((a,b)=>d(a.start)-d(b.start));
+  const pa=list.filter(isPast).sort((a,b)=>d(b.start)-d(a.start));
+  return `
+  <h1>Events</h1>
+  <div class="card" style="margin-top:14px">
+    <div class="srch"><span class="mut">&#128269;</span>
+      <input placeholder="Search by name" value="${esc(DRAFT.evq||"")}"
+        oninput="DRAFT.evq=this.value;renderKeep(this)"></div>
+    <div style="height:10px"></div>
+    <select class="inp" onchange="DRAFT.evclub=this.value;render()">
+      <option value="all">Filter by Club/Student Body</option>
+      ${Object.values(CLUBS).map(c=>`<option value="${c.id}" ${fc===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
+    </select>
+  </div>
+  <div class="dhead">Upcoming Events</div>
+  ${up.length?`<div class="grid g3">${up.map(evCard).join("")}</div>`:`<div class="empty">Nothing upcoming.</div>`}
+  <div class="dhead">Completed Events</div>
+  ${pa.length?`<div class="grid g3">${pa.map(evCard).join("")}</div>`:`<div class="empty">Nothing found.</div>`}
+  `;
+}
+
+function vEvent(id){
+  const e=ev(id); if(!e) return `<div class="empty">Event not found.</div>`;
+  const c=C(e.club);
+  const prior=EVENTS.filter(x=>x.series===e.series&&x.id!==e.id&&isPast(x)&&x.lessons)
+    .sort((a,b)=>d(b.start)-d(a.start));
+  return `
+  <div class="crumb" onclick="go('events')">&#8592; All events</div>
+  <div class="grid" style="grid-template-columns:minmax(0,1fr);gap:18px">
+    <div class="card" style="padding:0;overflow:hidden">
+      <div class="po" style="height:190px;background:linear-gradient(150deg,${c.color},#15202a)">
+        <div class="po-in"><div style="font-weight:800;font-size:22px">${esc(e.name)}</div></div></div>
+      <div style="padding:18px">
+        <div class="xs mut">${fdate(e.start)}, ${ftime(e.start)} — ${ftime(e.end)} IST</div>
+        <h1 style="margin:6px 0 3px">${esc(e.name)}</h1>
+        <div class="xs mut">#${esc(e.code)}</div>
+        <div class="row" style="margin-top:12px">
+          <span class="chip out">${esc(c.name)}</span>
+          ${e.handover?`<span class="chip violet">Junior-led event</span>`:""}
+        </div>
+        <div class="sm" style="margin-top:10px">${esc(e.venue)}</div>
+        <div class="row" style="margin-top:10px">${audChips()}</div>
+        <hr class="d">
+        <p class="sm">${esc(e.desc)}</p>
+        ${e.report?`<div class="sm mut"><b style="color:var(--txt2)">Report summary:</b> ${esc(e.report.summary)}</div>`:""}
+        <hr class="d">
+        <div class="grid g2">
+          <div><div class="sect" style="margin:0 0 6px">ATTENDANCE</div>
+            <div class="sm">Expected ${e.expected}${e.actual!=null?` · <b>Actual ${e.actual}</b>`:""}</div></div>
+          <div><div class="sect" style="margin:0 0 6px">POINT OF CONTACT</div>
+            <div class="sm">${esc(P(e.poc).name)}</div></div>
+          ${e.shadow?`<div><div class="sect" style="margin:0 0 6px">UG2 SHADOW</div>
+            <div class="sm">${esc(P(e.shadow).name)} <span class="mut">— ${(e.shadowTasks||["venue","budget","approvals","eventday"]).join(", ")}</span></div></div>`:""}
+          ${e.repeatOf&&ev(e.repeatOf)?`<div><div class="sect" style="margin:0 0 6px">PREVIOUS EDITION</div>
+            <div class="sm" style="color:var(--teal);cursor:pointer" onclick="go('event','${e.repeatOf}')">${esc(ev(e.repeatOf).name)} &rsaquo;</div></div>`:""}
+          ${e.handover?`<div><div class="sect" style="margin:0 0 6px">SUPERVISING SENIOR</div>
+            <div class="sm">${esc(P(e.supervisor).name)}${e.signedOff?` <span class="chip green">Signed off: steady</span>`:""}</div></div>`:""}
+        </div>
+      </div>
+    </div>
+
+    ${lessonsBlock(e,{why:true})}
+
+    ${prior.length?`
+    <div class="card">
+      <h3>Earlier editions of ${esc(e.series)}</h3>
+      <div class="sm mut" style="margin:4px 0 12px">The calendar's real job: a door into what happened last time.</div>
+      <div class="grid g3">${prior.map(evCard).join("")}</div>
+    </div>`:""}
+  </div>`;
+}
+
+function dkey(x){ return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); }
+
+function calEntries(){
+  const f=CALFILTER; const out=[];
+  EVENTS.forEach(e=>{
+    if(f.club!=="all"&&e.club!==f.club) return;
+    const p=isPast(e); if(p&&!f.past) return; if(!p&&!f.up) return;
+    out.push({kind:p?"past":"up", when:e.start, title:e.name, club:e.club, ev:e, hasL:!!visibleLessons(e)});
+  });
+  if(f.meet) MEETINGS.forEach(m=>{
+    if(!canSeeClub(m.club)) return;
+    if(f.club!=="all"&&m.club!==f.club) return;
+    out.push({kind:"meet", when:m.date, title:m.title, club:m.club, place:m.place});
+  });
+  return out;
+}
+
+function calHead(){
+  const f=CALFILTER;
+  return `
+  <div class="spread">
+    <h1>Calendar</h1>
+    <div class="seg">
+      <button class="${CALVIEW==='list'?'on':''}" onclick="CALVIEW='list';render()">List</button>
+      <button class="${CALVIEW==='month'?'on':''}" onclick="CALVIEW='month';render()">Month</button>
+    </div>
+  </div>
+
+  <div class="banner teal" style="margin:14px 0">
+    <div class="bt">What this calendar is for</div>
+    <div class="sm">Mainly: a way into <b>past events and their lessons</b>. Teal entries carry a lessons write-up &mdash; open one.
+    It also shows upcoming declarations so clashes are visible, and your own club's meetings, which only your club can see.</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <select class="inp" style="max-width:280px" onchange="CALFILTER.club=this.value;render()">
+        <option value="all">All clubs</option>
+        ${Object.values(CLUBS).map(c=>`<option value="${c.id}" ${f.club===c.id?"selected":""}>${esc(c.name)}</option>`).join("")}
+      </select>
+      <div class="togg ${f.past?'on':''}" onclick="CALFILTER.past=!CALFILTER.past;render()"><span class="tk"></span><span class="sm">Past events</span></div>
+      <div class="togg ${f.up?'on':''}" onclick="CALFILTER.up=!CALFILTER.up;render()"><span class="tk"></span><span class="sm">Upcoming</span></div>
+      <div class="togg ${f.meet?'on':''}" onclick="CALFILTER.meet=!CALFILTER.meet;render()"><span class="tk"></span><span class="sm">My club's meetings (private)</span></div>
+    </div>
+  </div>`;
+}
+
+function calRow(x){
+  const dt=d(x.when);
+  const cls = x.kind==="meet" ? "meet" : (x.kind==="up" ? "up" : (x.hasL?"hasl":"plain"));
+  const click = x.ev ? `onclick="go('event','${x.ev.id}')"` : "";
+  return `<div class="card" style="padding:12px 14px;margin-top:8px;${x.ev?'cursor:pointer':''}" ${click}>
+    <div class="row" style="gap:12px;flex-wrap:nowrap;align-items:flex-start">
+      <div style="flex:0 0 50px;text-align:center">
+        <div style="font-size:19px;font-weight:800;line-height:1.1">${dt.getDate()}</div>
+        <div class="xs mut" style="font-weight:700">${MON[dt.getMonth()]} '${String(dt.getFullYear()).slice(2)}</div>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:14.5px">${x.kind==="meet"?"":""}${esc(x.title)}</div>
+        <div class="xs mut">${esc(C(x.club).short)} &middot; ${DOW[dt.getDay()]} ${ftime(x.when)}${x.place?" &middot; "+esc(x.place):""}</div>
+        <div class="row" style="gap:6px;margin-top:6px">
+          ${x.kind==="meet"?`<span class="chip violet">Club meeting &mdash; private</span>`:""}
+          ${x.kind==="up"?`<span class="chip green">Upcoming declaration</span>`:""}
+          ${x.kind==="past"&&x.hasL?`<span class="chip teal">Lessons &rarr;</span>`:""}
+          ${x.kind==="past"&&!x.hasL?`<span class="chip red">No lessons</span>`:""}
+        </div>
+      </div>
+    </div></div>`;
+}
+
+function vCalendarList(){
+  const all=calEntries();
+  const up=all.filter(x=>d(x.when)>=TODAY).sort((a,b)=>d(a.when)-d(b.when));
+  const pa=all.filter(x=>d(x.when)<TODAY).sort((a,b)=>d(b.when)-d(a.when));
+  return calHead()+`
+  <div class="sect">COMING UP</div>
+  ${up.length?up.map(calRow).join(""):`<div class="empty">Nothing ahead with these filters.</div>`}
+  <div class="sect">ALREADY HAPPENED &mdash; NEWEST FIRST</div>
+  ${pa.length?pa.map(calRow).join(""):`<div class="empty">Nothing behind with these filters.</div>`}
+  `+why(`<b>Open point for the viva.</b> Clash-avoidance (five respondents struggled to find free dates) sits here as a side benefit &mdash; the headline framing stays &ldquo;the way into past lessons&rdquo;. Club meetings are visible only to that club, since they expose internal plans.`);
+}
+
+function vCalendarMonth(){
+  const cur=CALCURSOR, y=cur.getFullYear(), m=cur.getMonth();
+  const first=new Date(y,m,1), start=new Date(y,m,1-first.getDay());
+  const all=calEntries();
+  let cells="";
+  for(let w=0;w<6;w++){
+    cells+="<tr>";
+    for(let i=0;i<7;i++){
+      const dt=new Date(start.getFullYear(),start.getMonth(),start.getDate()+w*7+i);
+      const off=dt.getMonth()!==m, key=dkey(dt);
+      const today = dt.toDateString()===TODAY.toDateString();
+      let pills="";
+      FESTS.forEach(ft=>{ if(key>=ft.from&&key<=ft.to) pills+=`<span class="pill fest" title="${esc(ft.name)}">${esc(ft.name.split(" ")[0])}</span>`; });
+      all.forEach(x=>{
+        if(dkey(d(x.when))!==key) return;
+        if(x.kind==="meet") pills+=`<span class="pill meet" title="${esc(x.title)} &middot; ${esc(x.place)} (club-only)">${esc(x.title)}</span>`;
+        else pills+=`<span class="pill ${x.kind==='past'?'past':'up'} ${x.hasL?'hasl':''}"
+          onclick="event.stopPropagation();go('event','${x.ev.id}')" title="${esc(x.title)}">${esc(x.title)}</span>`;
+      });
+      cells+=`<td class="${off?'off':''} ${today?'today':''}"><div class="dn ${today?'t':''}">${dt.getDate()}</div>${pills}</td>`;
+    }
+    cells+="</tr>";
+  }
+  return calHead()+`
+  <div class="card" style="margin-top:14px">
+    <div class="spread" style="margin-bottom:12px">
+      <b>${MON[m]} ${y}</b>
+      <div class="row"><button class="btn grey sm" onclick="calMove(-1)">&#8249; Prev</button>
+      <button class="btn grey sm" onclick="calMove(1)">Next &#8250;</button></div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="cal"><thead><tr>${DOW.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${cells}</tbody></table>
+    </div>
+    <div class="row xs mut" style="margin-top:12px;gap:14px">
+      <span class="pill past hasl" style="width:auto;display:inline-block">past + lessons</span>
+      <span class="pill past" style="width:auto;display:inline-block">past, no lessons</span>
+      <span class="pill up" style="width:auto;display:inline-block">upcoming</span>
+      <span class="pill meet" style="width:auto;display:inline-block">club meeting</span>
+      <span class="pill fest" style="width:auto;display:inline-block">fest</span>
+    </div>
+  </div>`+why(`<b>Open point for the viva.</b> Clash-avoidance (five respondents struggled to find free dates) sits here as a side benefit &mdash; the headline framing stays &ldquo;the way into past lessons&rdquo;. Club meetings are visible only to that club, since they expose internal plans.`);
+}
+
+function vCalendar(){ return CALVIEW==="list" ? vCalendarList() : vCalendarMonth(); }
+
+function calMove(n){ CALCURSOR=new Date(CALCURSOR.getFullYear(),CALCURSOR.getMonth()+n,1); render(); }
+
+function vLessons(){
+  const q=(DRAFT.lq||"").toLowerCase();
+  const tag=DRAFT.ltag||"all";
+  let rows=[];
+  EVENTS.forEach(e=>{ const l=visibleLessons(e); if(!l) return;
+    rows.push({e,l}); });
+  if(tag!=="all") rows=rows.filter(r=>r.l.broke.some(b=>b.tag===tag));
+  if(q) rows=rows.filter(r=>{
+    const hay=(r.e.name+" "+C(r.e.club).name+" "+r.l.worked.join(" ")+" "+r.l.broke.map(b=>b.text+" "+b.tag).join(" ")+" "+r.l.different+" "+r.l.call.map(c=>c.role+c.why).join(" ")).toLowerCase();
+    return hay.includes(q); });
+  rows.sort((a,b)=>d(b.e.start)-d(a.e.start));
+
+  return `
+  <h1>Lessons</h1>
+  <div class="spread" style="margin:4px 0 16px">
+    <span class="sm mut">Every event's write-up, searchable. Club-only entries appear here only for your own club.</span>
+    <button class="btn ghost sm" onclick="go('calendar')">Browse by date on the calendar</button>
+  </div>
+
+  <div class="card">
+    <div class="srch"><span class="mut">&#128269;</span>
+      <input placeholder="Search lessons — try &ldquo;Insert Token&rdquo;, &ldquo;rain&rdquo;, &ldquo;controllers&rdquo;" value="${esc(DRAFT.lq||"")}"
+        oninput="DRAFT.lq=this.value;renderKeep(this)"></div>
+    <div style="height:12px"></div>
+    <div class="pick">
+      <button class="${tag==='all'?'on':''}" onclick="DRAFT.ltag='all';render()">All</button>
+      ${TAGS.map(t=>`<button class="${tag===t?'on':''}" onclick="DRAFT.ltag='${t}';render()">${t}</button>`).join("")}
+    </div>
+  </div>
+
+  <div class="sect">${rows.length} EVENT${rows.length===1?"":"S"}</div>
+  ${rows.length?rows.map(r=>`
+    <div class="card" style="cursor:pointer" onclick="go('event','${r.e.id}')">
+      <div class="spread">
+        <div style="flex:1;min-width:220px">
+          <h3>${esc(r.e.name)}</h3>
+          <div class="xs mut">${esc(C(r.e.club).name)} · ${fdate(r.e.start)} · ${yearsAgo(r.e.start)}</div>
+        </div>
+        <span class="xs" style="color:${r.l.visibility==='public'?'var(--teal)':'var(--mut)'};font-weight:700">${r.l.visibility==='public'?'Public':'Club-only'}</span>
+      </div>
+      <div style="margin-top:12px">
+        ${r.l.broke.map(b=>`<div class="sm" style="margin-bottom:7px">${tagEl(b.tag)} ${esc(b.text.slice(0,130))}${b.text.length>130?"…":""}</div>`).join("")}
+      </div>
+      <div class="sm" style="margin-top:8px;color:var(--teal)"><b>Differently:</b> ${esc(r.l.different.slice(0,120))}${r.l.different.length>120?"…":""}</div>
+    </div>`).join(""):`<div class="empty">Nothing matches.</div>`}
+  `;
+}
+</script>
+<script>
+/* ============================================================
+   MANAGE VIEWS
+   ============================================================ */
+function vManage(){
+  const q=(DRAFT.mq||"").toLowerCase();
+  const cutoff=new Date(TODAY.getFullYear(),TODAY.getMonth()-4,TODAY.getDate());
+  let mine=myClubEvents();
+  if(MANAGE4M) mine=mine.filter(e=>d(e.start)>=cutoff || !isPast(e));
+  if(q) mine=mine.filter(e=>(e.name+" "+e.code).toLowerCase().includes(q));
+  mine.sort((a,b)=>d(b.start)-d(a.start));
+
+  const tbar = (n,t)=>`<button class="tbar" title="${t}" onclick="toast('${t} &mdash; unchanged by this concept')">${ic(n)}</button>`;
+
+  return `
+  <div class="spread">
+    <h1>Manage Events</h1>
+    <button class="btn" onclick="go('newevent')">+ New Event</button>
+  </div>
+
+  <div class="spread" style="margin:22px 0 10px">
+    <div class="sect" style="margin:0">ALL EVENTS</div>
+    <div class="togg ${MANAGE4M?'on':''}" onclick="MANAGE4M=!MANAGE4M;render()">
+      <span class="tk"></span><span class="sm">Last 4 Months</span></div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="row" style="justify-content:flex-end;gap:2px;padding:8px 10px;border-bottom:1px solid var(--line)">
+      ${MDSEARCH?`<div class="srch" style="flex:1;border:0;background:transparent;padding:0 6px">
+        <input placeholder="Search by name or code" value="${esc(DRAFT.mq||"")}"
+          oninput="DRAFT.mq=this.value;renderKeep(this)" id="mq">
+        </div>`:""}
+      ${tbar("grid","Density")}
+      ${tbar("filter","Filter")}
+      ${tbar("down","Download")}
+      <button class="tbar ${MDSEARCH?'on':''}" title="Search" onclick="MDSEARCH=!MDSEARCH;DRAFT.mq='';render()">${ic("search")}</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="t">
+      <thead><tr>
+        <th>Event Code</th><th>Name</th><th class="hide-m">Scheduled</th>
+        <th style="text-align:center">Venue</th>
+        <th style="text-align:center">Lessons</th>
+        <th style="text-align:center">Status</th>
+      </tr></thead>
+      <tbody>${mine.length?mine.map(e=>{
+        const l=e.lessons, pastE=isPast(e);
+        const venueOk = e.venue && e.venue!=="TBD" && e.status!=="pending";
+        return `<tr class="clk" onclick="go('manageevent','${e.id}')">
+          <td class="mut xs">${esc(e.code)}</td>
+          <td><b>${esc(e.name)}</b></td>
+          <td class="hide-m mut">${fshort(e.start)}, ${ftime(e.start)}</td>
+          <td style="text-align:center">${venueOk?`<span style="color:var(--green)">&#10003;</span>`:`<span class="mut">&ndash;</span>`}</td>
+          <td style="text-align:center">${ pastE ? (l?`<span style="color:var(--teal)">&#10003;</span> <span class="xs mut">${l.minutes}m</span>`
+               :`<span style="color:var(--red);font-weight:700">Missing</span>`) : `<span class="mut">&ndash;</span>` }</td>
+          <td style="text-align:center">${ pastE?`<span class="chip solid">Completed</span>`
+                : e.status==="approved"?`<span class="chip green">Approved</span>`:`<span class="chip amber">Pending</span>` }</td>
+        </tr>`}).join(""):`<tr><td colspan="6"><div class="empty">No events match.</div></td></tr>`}</tbody>
+    </table></div>
+  </div>
+  ${why(`<b>What changed on this page.</b> One new column: <b>Lessons</b>, beside the existing Venue and Status columns. A completed event without a lessons entry reads <b>Missing</b> &mdash; and under the proposed rule the post-event report can't be submitted without one.`)}
+  `;
+}
+
+function vManageEvent(id){
+  const e=ev(id); if(!e) return `<div class="empty">Not found.</div>`;
+  if(e.club!==me().club) return `<div class="empty">You can only manage ${esc(C(me().club).name)} events. Switch persona from the top right.</div>`;
+  const l=e.lessons;
+  const past=isPast(e);
+  const open=(e.bottlenecks||[]).filter(b=>b.open).length;
+  return `
+  <div class="crumb" onclick="go('manage')">&#8592; Manage Events</div>
+  <div class="spread">
+    <div><h1>${esc(e.name)}</h1><div class="xs mut">#${esc(e.code)} · ${fdate(e.start)} · ${esc(e.venue)}</div></div>
+    <div class="row">
+      ${past && !l ? `<button class="btn" onclick="go('report','${e.id}')">+ Add Report</button>`:""}
+      ${past && l ? `<button class="btn ghost sm" onclick="go('event','${e.id}')">View public page</button>`:""}
+    </div>
+  </div>
+
+  <div class="card" style="margin:16px 0">
+    <div class="grid g3" style="gap:18px">
+      <div><div class="sect" style="margin:0 0 4px">STATUS</div>
+        <div class="sm">${past?"Completed":(e.status==="approved"?"Approved":"Pending approval")}</div></div>
+      <div><div class="sect" style="margin:0 0 4px">BUDGET</div>
+        <div class="sm">${e.budget?("&#8377;"+e.budget.toLocaleString("en-IN")):"None requested"}</div></div>
+      <div><div class="sect" style="margin:0 0 4px">UG2 SHADOW</div>
+        <div class="sm">${e.shadow?esc(P(e.shadow).name):`<span style="color:var(--red)">None named</span>`}</div></div>
+      ${e.handover?`<div><div class="sect" style="margin:0 0 4px">TYPE</div>
+        <div class="sm" style="color:var(--violet)">Junior-led event</div></div>`:""}
+    </div>
+  </div>
+
+  ${e.handover?`
+  <div class="card">
+    <h3>Junior-led event</h3>
+    <div class="grid g2" style="margin-top:12px">
+      <div><div class="sect" style="margin:0 0 5px">JUNIORS LEADING</div>
+        <div class="sm">${(e.juniorsLed||[]).map(j=>esc(P(j).name)+" ("+P(j).year+")").join(", ")}</div></div>
+      <div><div class="sect" style="margin:0 0 5px">SUPERVISING SENIOR</div>
+        <div class="sm">${esc(P(e.supervisor).name)}</div></div>
+    </div>
+    <hr class="d">
+    <div class="sect" style="margin:0 0 6px">JUNIORS OWNED</div>
+    <div class="sm" style="columns:2;column-gap:28px">
+      <div>&#10003;&nbsp; The declaration</div><div>&#10003;&nbsp; The budget</div>
+      <div>&#10003;&nbsp; The team</div><div>&#10003;&nbsp; Event day</div>
+    </div>
+    <div class="help">Not just running the day — the hard parts. The sign-off below is the senior's, not the club's.</div>
+    ${e.signedOff?`
+      <div class="banner green" style="margin-top:14px;">
+        <div class="bt">Signed off as steady — ${fdate(e.signedOffOn)}</div>
+        <div class="sm">${esc(e.signOffNote)} <span class="mut">— ${esc(P(e.supervisor).name)}</span></div>
+      </div>`:`
+      <div style="margin-top:14px">
+        <label class="f">SENIOR SIGN-OFF</label>
+        <textarea class="inp" id="so_note" placeholder="Did they hold it together? One or two lines."></textarea>
+        <div style="margin-top:10px"><button class="btn" onclick="signOff('${e.id}')">Sign off as &ldquo;steady&rdquo;</button></div>
+      </div>`}
+    ${why(`<b>Why this exists.</b> A single handover can't prepare anyone; clubs that cope best keep seniors involved for months. Juniors must own the hard parts, because selection only watches execution.`)}
+  </div>`:""}
+
+  <div class="sect">BOTTLENECKS${open?` &mdash; ${open} OPEN`:""}</div>
+  <div class="sm mut" style="margin:-4px 0 12px">Note a problem while you're planning. Seniors and ex-coordinators can see and answer it — before it becomes a lesson.</div>
+  ${(e.bottlenecks||[]).length?e.bottlenecks.map((b,i)=>bottleneckCard(e,b,i)).join(""):`<div class="empty">No bottlenecks noted.</div>`}
+  <div class="card">
+    <label class="f">NOTE A NEW BOTTLENECK</label>
+    <textarea class="inp" id="nb_text" placeholder="What's blocking you right now?"></textarea>
+    <div class="row" style="margin-top:10px">
+      <div class="pick" id="nb_tags">${TAGS.map((t,i)=>`<button class="${i===0?'on':''}" onclick="pickOne('nb_tags',this)" data-v="${t}">${t}</button>`).join("")}</div>
+      <span style="flex:1"></span>
+      <button class="btn" onclick="addBottleneck('${e.id}')">Post bottleneck</button>
+    </div>
+  </div>
+
+  <div class="sect">LESSONS</div>
+  ${past ? (l ? lessonsBlock(e,{}) : `
+    <div class="banner red">
+      <div class="bt">This event's report is incomplete</div>
+      <div class="sm">The post-event report cannot be submitted without the lessons section. Clubs Council sees this as outstanding.</div>
+      <div style="margin-top:12px"><button class="btn" onclick="go('report','${e.id}')">Fill the lessons section</button></div>
+    </div>`)
+    : `<div class="banner amber"><div class="bt">Lessons open after the event</div>
+       <div class="sm">You'll be asked for them with the post-event report. Until then, use bottlenecks above.</div></div>`}
+  `;
+}
+function pickOne(wrapId,btn){ [...$(wrapId).children].forEach(b=>b.classList.remove("on")); btn.classList.add("on"); }
+function pickVal(wrapId){ const b=[...$(wrapId).children].find(x=>x.classList.contains("on")); return b?b.dataset.v:null; }
+function pickMulti(wrapId){ return [...$(wrapId).children].filter(x=>x.classList.contains("on")).map(x=>x.dataset.v); }
+function toggleMulti(btn){ btn.classList.toggle("on"); }
+
+function addBottleneck(eid){
+  const e=ev(eid); const t=$("nb_text").value.trim();
+  if(!t){ $("nb_text").classList.add("bad"); toast("Describe the problem first"); return; }
+  e.bottlenecks=e.bottlenecks||[];
+  e.bottlenecks.unshift({id:"b"+Date.now(),by:ME,on:new Date().toISOString(),tag:pickVal("nb_tags")||"people",open:true,text:t,comments:[]});
+  toast("Posted — seniors and ex-coordinators can see this");
+  render();
+}
+function signOff(eid){
+  const e=ev(eid); const n=$("so_note").value.trim();
+  if(!n){ $("so_note").classList.add("bad"); toast("Write a line first"); return; }
+  e.signedOff=true; e.signedOffOn=new Date().toISOString(); e.signOffNote=n;
+  toast("Signed off — "+ (e.juniorsLed||[]).map(j=>P(j).name).join(", ") + " marked steady");
+  render();
+}
+
+function vBottlenecks(){
+  const rows=EVENTS.filter(e=>e.club===me().club).flatMap(e=>(e.bottlenecks||[]).map(b=>({e,b})));
+  rows.sort((a,b)=> (b.b.open-a.b.open) || (d(b.b.on)-d(a.b.on)));
+  return `<h1>Bottlenecks</h1>
+  <div class="sm mut" style="margin:4px 0 16px">Problems people hit while planning, and what seniors said back. ${esc(C(me().club).short)} only.</div>
+  ${rows.length?rows.map(r=>`<div style="margin-bottom:4px"><div class="xs mut" style="margin-bottom:6px">
+    on <b style="color:var(--txt2);cursor:pointer" onclick="go('manageevent','${r.e.id}')">${esc(r.e.name)}</b></div>
+    ${bottleneckCard(r.e,r.b)}</div>`).join(""):`<div class="empty">Nothing noted yet.</div>`}
+  ${why(`<b>Why this exists.</b> Only failures prompt reflection, so problems are remembered as stories, not plans. Bottlenecks get written down while they happen, and seniors stay involved past the handover.`)}`;
+}
+
+function vTeamNote(){
+  const n=TEAMNOTES[me().club];
+  return `<h1>How to work well with each person</h1>
+  <div class="sm mut" style="margin:4px 0 16px">${esc(C(me().club).name)} &middot; coordinators only.</div>
+
+  <div class="banner amber" style="margin:14px 0">
+    <div class="bt">Why this is coordinators-only</div>
+    <div class="sm">So people can be candid about how to support their teammates. It never appears to members and never on an event page.
+      The point is to hand on how to work with people, which is the part of the job that otherwise walks out the door each year.</div>
+  </div>
+
+  <div class="card" style="background:rgba(145,158,171,.06)">
+    <div class="sect" style="margin:0 0 8px">WHAT NOT TO WRITE</div>
+    <div class="sm" style="columns:2;column-gap:28px">
+      <div>&#10007;&nbsp; No ratings or rankings</div>
+      <div>&#10007;&nbsp; No judgements of character</div>
+      <div>&#10007;&nbsp; No personal or health details</div>
+      <div>&#10007;&nbsp; Nothing you wouldn't say to them</div>
+    </div>
+    <div class="help" style="margin-top:10px">Write only what helps someone work well with them: what they're great at, how they like to receive tasks, what to pair them with.</div>
+  </div>
+
+  <div class="card">
+    <div class="spread" style="margin-bottom:12px">
+      <h3>${esc(C(me().club).name)}</h3>
+      <span class="xs mut">updated ${fdate(n.updated)} by ${esc(P(n.by).name)}</span>
+    </div>
+    <textarea class="inp" id="tn" style="min-height:320px;font-size:14px;line-height:1.6">${esc(n.text)}</textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" onclick="saveNote()">Save</button>
+      <span class="xs mut">Carries to next year's coordinators automatically.</span>
+    </div>
+  </div>
+  ${why(`<b>Why this exists.</b> People management is the part seniors leave out of a handover.`)}`;
+}
+function saveNote(){ TEAMNOTES[me().club].text=$("tn").value;
+  TEAMNOTES[me().club].updated=new Date().toISOString(); TEAMNOTES[me().club].by=ME;
+  toast("Team note saved — visible to coordinators only"); render(); }
+
+function vMembers(){
+  const ppl=Object.values(PEOPLE).filter(p=>p.club===me().club);
+  return `<h1>Manage Members</h1>
+  <div class="card" style="margin-top:14px;padding:0;overflow-x:auto">
+    <table class="t"><thead><tr><th>Name</th><th>Position</th><th>Year</th><th>Shadowing</th></tr></thead>
+    <tbody>${ppl.map(p=>{
+      const sh=EVENTS.filter(e=>e.shadow===p.id&&!isPast(e));
+      return `<tr><td><b>${esc(p.name)}</b></td><td class="mut">${esc(p.role)}</td><td class="mut">${p.year}</td>
+      <td>${sh.length?sh.map(e=>`<span class="chip teal">${esc(e.name)}</span>`).join(" "):`<span class="mut xs">—</span>`}</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+function vDocs(){
+  return `<h1>Important Docs</h1>
+  <div class="empty" style="margin-top:20px">This page exists on the real Clubs Council site and is unchanged by this concept.<br>
+  Not mocked up &mdash; the prototype only covers what's new.</div>`;
+}
+function vStub(title){
+  return `<h1>${esc(title)}</h1>
+  <div class="empty" style="margin-top:20px">This page exists on the real Clubs Council site and is unchanged by this concept.<br>
+  Not mocked up — the prototype only covers what's new.</div>`;
+}
+
+function vAbout(){
+  return `<h1>About this prototype</h1>
+  <div class="card" style="margin-top:14px">
+    <p><b>What this is.</b> A clickable mock of four proposed features for the Clubs Council site, built for a design-thinking
+    course project at IIIT Hyderabad: <i>Institutional Memory &amp; Knowledge Transfer for Student Bodies</i>.
+    Team: Harshil Soni, Aditya Pandya, Shrut Viroja.</p>
+    <p><b>What this is not.</b> It is not the Clubs Council site and it is not connected to it. Clubs Council owns that site.
+    All data here is sample data; every person named is fictional. Clubs and events are real, the details around them are invented.</p>
+  </div>
+  <div class="sect">THE FOUR FEATURES</div>
+  <div class="card"><h3>A · Club calendar</h3>
+    <p class="sm mut">Past events as the door into their lessons, upcoming declarations so clashes are visible, and club-only internal meetings.</p></div>
+  <div class="card"><h3>B · Lessons section on every event</h3>
+    <p class="sm mut">Required in the post-event report, under 10 minutes: what worked, what broke (tagged), what we'd do differently, who to call.
+    Plus bottlenecks seniors can answer during planning, a club-only note on how to work with each person, a read-back when a recurring event is declared, a common-failures panel drawn from every club, and a &ldquo;did it hold?&rdquo; check afterwards.</p></div>
+  <div class="card"><h3>C · Junior-led events</h3>
+    <p class="sm mut">A new event type: juniors lead and own the declaration, budget and team; one named senior supervises and signs them off. Called &ldquo;handover events&rdquo; in the report — renamed here after testing, because four of five testers asked what &ldquo;handover&rdquo; meant.</p></div>
+  <div class="card"><h3>D · Mandatory shadow role</h3>
+    <p class="sm mut">A required field on every declaration naming one UG2 shadow and the tasks they shadow. The shadow writes one line in the lessons.</p></div>
+  <div class="sect">DELIBERATELY NOT HERE</div>
+  <div class="card"><p class="sm mut">Budget dashboards, approval tracking, a Clubs Council knowledge base, and anything that monitors or scores juniors.
+  Those directions were set aside during Define. Everything here stays organised around events and handovers.</p></div>`;
+}
+</script>
+<script>
+/* ============================================================
+   NEW EVENT DECLARATION
+   recurring link (explicit, no name matching) + common failures
+   + shadow + junior-led
+   ============================================================ */
+let NEWF = null;
+function freshForm(){ return {name:"",starts:"",ends:"",aud:["UG 1","UG 2","UG 3"],desc:"",poc:ME,
+  shadow:"",shadowTasks:[],juniorLed:false,collab:false,recurring:false,repeatOf:"",
+  juniors:[],supervisor:"",mode:"Offline",expected:"",venue:"",alt:"",budget:"",
+  outdoor:false,openToAll:false,equipReq:false,differently:"",planned:{}}; }
+
+/* ---- previous editions of this club, newest first ---- */
+function previousEditions(){
+  return EVENTS.filter(e=>e.club===me().club && isPast(e))
+    .sort((a,b)=>d(b.start)-d(a.start));
+}
+
+function readbackBlock(){
+  if(!NEWF.recurring) return "";
+  if(!NEWF.repeatOf){
+    return `<div class="banner amber" style="margin:14px 0">
+      <div class="bt">Pick the previous edition</div>
+      <div class="sm">Choose which event this repeats and its lessons open here. Needed before you can submit.</div>
+    </div>`;
+  }
+  const e=ev(NEWF.repeatOf), l=visibleLessons(e);
+  if(!l){
+    return `<div class="banner amber" style="margin:14px 0">
+      <div class="bt">${esc(e.name)} has no lessons recorded</div>
+      <div class="sm">Nothing to read back. The link is still stored, so next year's edition can trace the chain.</div>
+    </div>`;
+  }
+  return `
+  <div class="banner teal" style="margin:14px 0">
+    <div class="bt">Last time &mdash; ${esc(e.name)}, ${fdate(e.start)}</div>
+    <div class="sm mut" style="margin-bottom:12px">Read this before you finish declaring. Making lessons mandatory solves writing them, not reading them &mdash; this is the part that gets them read.</div>
+
+    ${l.nothingBroke?`<div class="lsn" style="border-color:var(--mut);margin-bottom:12px">
+      <div class="hd">WHAT BROKE LAST TIME</div><div class="mut">Nothing broke that time.</div></div>`:`
+    <div class="lsn bad" style="margin-bottom:12px"><div class="hd">WHAT BROKE LAST TIME</div>
+      <ul>${l.broke.map(b=>`<li>${tagEl(b.tag)} ${esc(b.text)}</li>`).join("")}</ul></div>`}
+    <div class="lsn diff" style="margin-bottom:12px"><div class="hd">WHAT THEY SAID TO DO DIFFERENTLY</div><div>${esc(l.different)}</div></div>
+    <div class="lsn call" style="margin-bottom:4px"><div class="hd">WHO TO CALL</div>
+      <ul>${l.call.map(c=>`<li><b>${esc(c.role)}</b> <span class="mut">&mdash; ${esc(c.why)}</span></li>`).join("")}</ul></div>
+
+    <div style="margin-top:16px">
+      <label class="f">WHAT WILL YOU DO DIFFERENTLY? <span class="req">*</span></label>
+      <textarea class="inp" id="nf_diff" placeholder="Answer the lessons above. This goes on the declaration, and you'll be asked afterwards whether it held."
+        oninput="NEWF.differently=this.value">${esc(NEWF.differently)}</textarea>
+      <div class="err" id="e_diff">Required for a recurring event.</div>
+      <div class="help">Required. After the event you'll be asked &ldquo;did it hold?&rdquo; against this answer.</div>
+    </div>
+    <div style="margin-top:10px"><button class="btn ghost sm" onclick="go('event','${e.id}')">Open the full ${esc(e.name)} write-up</button></div>
+  </div>`;
+}
+
+/* ---- common failures across all clubs' public lessons ---- */
+function campusFailures(){
+  const rows=[];
+  EVENTS.forEach(e=>{ const l=visibleLessons(e); if(!l||l.nothingBroke||!l.broke) return;
+    l.broke.forEach((b,i)=>rows.push({tag:b.tag,text:b.text,ev:e,key:e.id+"_"+i})); });
+  return rows;
+}
+function commonFailureTags(){
+  const tags=[], why={};
+  const add=(t,r)=>{ if(!tags.includes(t)){tags.push(t);why[t]=r;} };
+  if(NEWF.outdoor) add("weather","this is an outdoor or open-air venue");
+  if(NEWF.openToAll) add("footfall","it's open to all with no registration");
+  if(parseInt(NEWF.expected||0,10)>=100) add("footfall","you're expecting "+NEWF.expected+" people");
+  if(NEWF.equipReq) add("equipment","you've asked for college equipment");
+  if(!tags.length){
+    const c={}; campusFailures().forEach(r=>c[r.tag]=(c[r.tag]||0)+1);
+    Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,2)
+      .forEach(([t])=>add(t,"one of the most common failures on campus"));
+  }
+  return {tags,why};
+}
+function commonFailuresPanel(){
+  const {tags,why}=commonFailureTags();
+  /* the chosen previous edition is already shown in full in the read-back above */
+  const all=campusFailures().filter(r=>r.ev.id!==NEWF.repeatOf);
+  const groups=tags.map(t=>({tag:t,why:why[t],rows:all.filter(r=>r.tag===t).slice(0,2)}))
+                   .filter(g=>g.rows.length);
+  if(!groups.length) return "";
+  const done=Object.keys(NEWF.planned).filter(k=>NEWF.planned[k]).length;
+  const total=groups.reduce((n,g)=>n+g.rows.length,0);
+  return `
+  <div class="card" style="border:1px solid rgba(255,193,7,.24);background:rgba(255,193,7,.06)">
+    <div class="spread" style="margin-bottom:4px">
+      <h3>Common failures for events like this</h3>
+      <span class="xs mut" style="font-weight:700">${done}/${total} planned for</span>
+    </div>
+    <div class="sm mut" style="margin-bottom:14px">Drawn from every club's public lessons, not just yours.
+      ${NEWF.recurring&&NEWF.repeatOf?"Your own last edition is in the read-back above.":""}</div>
+    ${groups.map(g=>`
+      <div style="margin-bottom:16px">
+        <div class="xs mut" style="margin-bottom:8px">${tagEl(g.tag)} shown because ${esc(g.why)}</div>
+        ${g.rows.map(r=>`
+          <div class="row" style="gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">
+            <button class="tbar" style="flex:0 0 auto;padding:4px;color:${NEWF.planned[r.key]?'var(--green)':'var(--mut)'}"
+              onclick="NEWF.planned['${r.key}']=!NEWF.planned['${r.key}'];render()"
+              title="We've planned for this">${NEWF.planned[r.key]?"&#9745;":"&#9744;"}</button>
+            <div style="flex:1;min-width:0">
+              <div class="sm">${esc(r.text)}</div>
+              <div class="xs mut" style="margin-top:3px">${esc(r.ev.name)} &middot; ${esc(C(r.ev.club).short)} &middot; ${fshort(r.ev.start)}</div>
+            </div>
+          </div>`).join("")}
+      </div>`).join("")}
+    <div class="help">Ticking is optional and nothing is blocked by it &mdash; it's a prompt, not a checklist you must clear.</div>
+  </div>`;
+}
+
+function vNewEvent(){
+  if(!NEWF) NEWF = freshForm();
+  const clubPeople=Object.values(PEOPLE).filter(p=>p.club===me().club);
+  const ug2=clubPeople.filter(p=>p.year==="UG2");
+  const seniors=clubPeople.filter(p=>p.year==="UG4+"||p.role.indexOf("Advisor")>=0||p.role==="Coordinator");
+  const SHTASKS=[["venue","Venue"],["budget","Budget"],["approvals","Approvals"],["eventday","Event day"]];
+  const prev=previousEditions();
+  return `
+  <div class="crumb" onclick="go('manage')">&#8592; Manage Events</div>
+  <h1>Create a New Event</h1>
+
+  <div class="grid" style="grid-template-columns:minmax(0,1.55fr) minmax(240px,1fr);gap:20px;margin-top:16px">
+    <div>
+      <div class="sect" style="margin:0 0 12px">DETAILS</div>
+      <div class="card" style="margin-bottom:18px">
+        <div class="grid" style="gap:12px">
+          <div class="togg ${NEWF.collab?'on':''}" onclick="NEWF.collab=!NEWF.collab;render()"><span class="tk"></span><span class="sm">Collaboration event</span></div>
+          <div class="togg ${NEWF.recurring?'on':''}" onclick="toggleRecurring()"><span class="tk"></span><span class="sm">Recurring event <span class="mut">&mdash; we've run this before</span></span></div>
+          <div class="togg ${NEWF.juniorLed?'on':''}" onclick="NEWF.juniorLed=!NEWF.juniorLed;render()"><span class="tk"></span><span class="sm">Junior-led event <span class="mut">&mdash; juniors run it, a senior supervises</span></span></div>
+        </div>
+      </div>
+
+      <div class="fld">
+        <input class="inp" id="nf_name" placeholder="Name *" value="${esc(NEWF.name)}" oninput="NEWF.name=this.value">
+        <div class="err" id="e_name">Give the event a name.</div>
+        <div class="help">Free text. Renaming an edition doesn't break the link to the previous one.</div>
+      </div>
+
+      ${NEWF.recurring?`
+      <div class="fld">
+        <label class="f">PREVIOUS EDITION <span class="req">*</span></label>
+        <select class="inp" id="nf_prev" onchange="NEWF.repeatOf=this.value;render()">
+          <option value="">Select the event this repeats&hellip;</option>
+          ${prev.map(p=>`<option value="${p.id}" ${NEWF.repeatOf===p.id?"selected":""}>${esc(p.name)} · ${fshort(p.start)}${visibleLessons(p)?" — has lessons":" — no lessons"}</option>`).join("")}
+        </select>
+        <div class="err" id="e_prev">Choose which event this repeats.</div>
+      </div>`:""}
+
+      ${readbackBlock()}
+
+      <div class="row" style="gap:12px;align-items:flex-start">
+        <div class="fld" style="flex:1;min-width:150px"><label class="f">STARTS <span class="req">*</span></label>
+          <input class="inp" type="datetime-local" id="nf_starts" value="${esc(NEWF.starts)}" oninput="NEWF.starts=this.value">
+          <div class="err" id="e_starts">Required.</div></div>
+        <div class="fld" style="flex:1;min-width:150px"><label class="f">ENDS <span class="req">*</span></label>
+          <input class="inp" type="datetime-local" id="nf_ends" value="${esc(NEWF.ends)}" oninput="NEWF.ends=this.value"></div>
+      </div>
+      <div class="fld" style="margin-top:-8px">
+        <span class="sm" style="color:var(--teal);cursor:pointer;font-weight:700" onclick="go('calendar')">Check the calendar for clashes &rsaquo;</span>
+      </div>
+
+      <div class="fld"><label class="f">AUDIENCE</label>
+        <div class="pick" id="nf_aud">${["UG 1","UG 2","UG 3","UG 4+","PG","Staff","Faculty","Internal"].map(a=>
+          `<button class="${NEWF.aud.includes(a)?'on':''}" data-v="${a}" onclick="toggleMulti(this);NEWF.aud=pickMulti('nf_aud')">${a}</button>`).join("")}</div></div>
+
+      <div class="fld"><textarea class="inp" placeholder="Description" oninput="NEWF.desc=this.value">${esc(NEWF.desc)}</textarea></div>
+
+      <div class="fld"><label class="f">POINT OF CONTACT <span class="req">*</span></label>
+        <select class="inp" onchange="NEWF.poc=this.value">
+          ${clubPeople.map(p=>`<option value="${p.id}" ${NEWF.poc===p.id?"selected":""}>${esc(p.name)} &mdash; ${esc(p.role)}</option>`).join("")}
+        </select></div>
+
+      ${commonFailuresPanel()}
+
+      <!-- ===== SHADOW ===== -->
+      <div class="card" style="border:1px solid rgba(30,195,189,.24);background:var(--teal-08)">
+        <h3>UG2 shadow <span class="req" style="color:var(--red)">*</span></h3>
+        <div class="sm mut" style="margin:6px 0 14px">One UG2 named on every declaration, with the parts of the job they shadow.
+          The shadow writes one line in the lessons afterwards, so the field shows real involvement rather than a name.</div>
+        <div class="fld" style="margin-bottom:12px">
+          <select class="inp" id="nf_shadow" onchange="NEWF.shadow=this.value">
+            <option value="">Select a UG2 member&hellip;</option>
+            ${ug2.map(p=>`<option value="${p.id}" ${NEWF.shadow===p.id?"selected":""}>${esc(p.name)} (${p.year})</option>`).join("")}
+          </select>
+          <div class="err" id="e_shadow">Every declaration needs a named shadow.</div>
+        </div>
+        <label class="f">TASKS THEY SHADOW <span class="req">*</span></label>
+        <div class="pick" id="nf_shtasks">${SHTASKS.map(([v,lb])=>
+          `<button class="${NEWF.shadowTasks.includes(v)?'on':''}" data-v="${v}" onclick="toggleMulti(this);NEWF.shadowTasks=pickMulti('nf_shtasks')">${lb}</button>`).join("")}</div>
+        <div class="err" id="e_shtasks">Pick at least one.</div>
+        ${why(`<b>Why.</b> Successors are chosen by watching execution, not the skills that fail later. The shadow's one line puts what they actually touched on record.`)}
+      </div>
+
+      <!-- ===== JUNIOR-LED ===== -->
+      ${NEWF.juniorLed?`
+      <div class="card" style="border:1px solid rgba(158,158,255,.24);background:var(--violet-soft)">
+        <h3>Junior-led event</h3>
+        <div class="sm mut" style="margin:6px 0 14px">Juniors run it. One named senior supervises and signs them off afterwards.</div>
+        <div class="fld"><label class="f">JUNIORS LEADING <span class="req">*</span></label>
+          <div class="pick" id="nf_jun">${clubPeople.filter(p=>p.year==="UG2"||p.year==="UG3").map(p=>
+            `<button class="${NEWF.juniors.includes(p.id)?'on':''}" data-v="${p.id}" onclick="toggleMulti(this);NEWF.juniors=pickMulti('nf_jun')">${esc(p.name)}</button>`).join("")}</div>
+          <div class="err" id="e_jun">Name at least one junior.</div></div>
+        <div class="fld"><label class="f">SUPERVISING SENIOR <span class="req">*</span></label>
+          <select class="inp" id="nf_sup" onchange="NEWF.supervisor=this.value">
+            <option value="">Select&hellip;</option>
+            ${seniors.map(p=>`<option value="${p.id}" ${NEWF.supervisor===p.id?"selected":""}>${esc(p.name)} &mdash; ${esc(p.role)}</option>`).join("")}
+          </select><div class="err" id="e_sup">A junior-led event needs one named supervising senior.</div></div>
+        <label class="f">JUNIORS MUST OWN</label>
+        <div class="sm" style="columns:2;column-gap:28px">
+          <div>&#10003;&nbsp; The declaration</div><div>&#10003;&nbsp; The budget</div>
+          <div>&#10003;&nbsp; The team</div><div>&#10003;&nbsp; Event day</div>
+        </div>
+        <div class="help">Fixed, not optional &mdash; the hard parts are the point. The senior answers questions and signs off; they don't file it.</div>
+        ${why(`<b>Why.</b> A single handover can't prepare anyone; clubs that cope best keep seniors involved for months. Juniors must own the hard parts, because selection only watches execution.`)}
+      </div>`:""}
+
+      <div class="sect">BUDGET</div>
+      <div class="card">
+        <input class="inp" placeholder="Total proposed amount (&#8377;)" value="${esc(NEWF.budget)}" oninput="NEWF.budget=this.value">
+        <div class="help">The real form takes line items here. Not mocked up &mdash; unchanged by this concept.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sect" style="margin-top:0">VENUE</div>
+      <div class="card">
+        <label class="f">MODE</label>
+        <div class="seg">${["Online","Hybrid","Offline"].map(x=>
+          `<button class="${NEWF.mode===x?'on':''}" onclick="NEWF.mode='${x}';render()">${x}</button>`).join("")}</div>
+        ${NEWF.mode!=="Online"?`
+        <div class="fld" style="margin-top:14px"><label class="f">VENUE</label>
+          <input class="inp" placeholder="e.g. Himalaya 105" value="${esc(NEWF.venue)}" oninput="NEWF.venue=this.value"></div>
+        <div class="fld"><label class="f">ALTERNATE</label>
+          <input class="inp" placeholder="e.g. SH-1" value="${esc(NEWF.alt)}" oninput="NEWF.alt=this.value"></div>
+        <div class="togg ${NEWF.outdoor?'on':''}" style="margin-bottom:14px" onclick="NEWF.outdoor=!NEWF.outdoor;render()">
+          <span class="tk"></span><span class="sm">Outdoor / open-air</span></div>`:""}
+        <div class="fld" style="margin-top:14px"><label class="f">EXPECTED PARTICIPATION <span class="req">*</span></label>
+          <input class="inp" id="nf_exp" type="number" placeholder="0" value="${esc(NEWF.expected)}" oninput="NEWF.expected=this.value;render()">
+          <div class="err" id="e_exp">Required.</div></div>
+        <div class="togg ${NEWF.openToAll?'on':''}" style="margin-bottom:12px" onclick="NEWF.openToAll=!NEWF.openToAll;render()">
+          <span class="tk"></span><span class="sm">Open to all &mdash; no registration</span></div>
+        <div class="togg ${NEWF.equipReq?'on':''}" onclick="NEWF.equipReq=!NEWF.equipReq;render()">
+          <span class="tk"></span><span class="sm">College equipment requested</span></div>
+      </div>
+
+      <div class="sect">MEDIA</div>
+      <div class="card"><div style="border:1px dashed var(--dash);border-radius:10px;padding:26px 14px;text-align:center">
+        <b>Select (or drop) file</b><div class="xs mut" style="margin-top:4px">Poster &mdash; unchanged by this concept</div></div></div>
+
+      <div class="card" style="margin-top:16px">
+        <button class="btn" style="width:100%" onclick="submitNew()">Save &amp; Submit</button>
+        <div style="height:9px"></div>
+        <button class="btn ghost" style="width:100%" onclick="toast('Saved as draft')">Save As Draft</button>
+        <div style="height:9px"></div>
+        <button class="btn grey" style="width:100%" onclick="NEWF=null;go('manage')">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+function toggleRecurring(){ NEWF.recurring=!NEWF.recurring; if(!NEWF.recurring){NEWF.repeatOf="";NEWF.differently="";} render(); }
+
+function submitNew(){
+  let bad=false;
+  const fail=(id,f)=>{ if($(id))$(id).classList.add("on"); if(f&&$(f))$(f).classList.add("bad"); bad=true; };
+  ["e_name","e_starts","e_shadow","e_shtasks","e_exp","e_diff","e_jun","e_sup","e_prev"].forEach(i=>$(i)&&$(i).classList.remove("on"));
+  if(!NEWF.name.trim()) fail("e_name","nf_name");
+  if(!NEWF.starts) fail("e_starts","nf_starts");
+  if(!NEWF.shadow) fail("e_shadow","nf_shadow");
+  if(!NEWF.shadowTasks.length) fail("e_shtasks");
+  if(!NEWF.expected) fail("e_exp","nf_exp");
+  if(NEWF.recurring && !NEWF.repeatOf) fail("e_prev","nf_prev");
+  if(NEWF.recurring && NEWF.repeatOf && visibleLessons(ev(NEWF.repeatOf)) && !NEWF.differently.trim()) fail("e_diff","nf_diff");
+  if(NEWF.juniorLed){ if(!NEWF.juniors.length) fail("e_jun"); if(!NEWF.supervisor) fail("e_sup"); }
+  if(bad){ toast("Some required fields are missing"); return; }
+
+  const club=me().club, c=C(club);
+  const n=EVENTS.filter(e=>e.club===club).length+40;
+  const id="new"+Date.now();
+  const prev=NEWF.repeatOf?ev(NEWF.repeatOf):null;
+  EVENTS.push({
+    id, club, code:c.code+"2627"+String(n).padStart(3,"0"), name:NEWF.name.trim(),
+    start:NEWF.starts, end:NEWF.ends||NEWF.starts, venue:NEWF.venue||"TBD", alt:NEWF.alt||"—",
+    equipment:NEWF.equipReq?"Requested":"None requested",
+    budget:parseInt(NEWF.budget||0,10)||0, spent:null,
+    expected:parseInt(NEWF.expected,10)||0, actual:null, status:"pending",
+    series: prev?prev.series:NEWF.name.trim().replace(/\s*'\d\d$/,""),
+    repeatOf: prev?prev.id:null,
+    declDifferently: NEWF.differently.trim()||null,
+    outdoor:NEWF.outdoor, openToAll:NEWF.openToAll,
+    poc:NEWF.poc, shadow:NEWF.shadow, shadowTasks:NEWF.shadowTasks,
+    handover:NEWF.juniorLed, supervisor:NEWF.supervisor||null, juniorsLed:NEWF.juniors, signedOff:false,
+    desc:NEWF.desc||"—", report:null, lessons:null, bottlenecks:[]
+  });
+  NEWF=null;
+  toast("Declared. Clubs Council has it.");
+  go("manageevent",id);
+}
+
+/* ============================================================
+   EVENT REPORT
+   ============================================================ */
+let REPF=null, REPT0=0;
+function freshRep(){ return {actual:"",summary:"",photos:"",prizes:"",feedback:"",by:ME,
+  worked:"",nothingBroke:false,broke:[{tag:"venue",text:""}],different:"",call:[{role:"",why:""}],
+  shadowLine:"",visibility:"public",heldVerdict:"",heldNote:""}; }
+
+function vReport(id){
+  const e=ev(id); if(!e) return `<div class="empty">Not found.</div>`;
+  if(!REPF||REPF._id!==id){ REPF=freshRep(); REPF._id=id; REPT0=Date.now(); }
+  const prev=e.repeatOf?ev(e.repeatOf):null;
+  const prevL=prev?visibleLessons(prev):null;
+  return `
+  <div class="crumb" onclick="go('manageevent','${e.id}')">&#8592; ${esc(e.name)}</div>
+  <h1>Create Event Report</h1>
+  <div class="banner teal" style="margin:14px 0">
+    <div class="bt">This report has three parts</div>
+    <div class="sm">Details &middot; Attendance &middot; <b>Lessons &mdash; required</b>.
+      <span style="color:var(--teal);cursor:pointer;font-weight:700" onclick="jumpLessons()">Jump to the lessons section &rsaquo;</span></div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:minmax(0,1.55fr) minmax(240px,1fr);gap:20px;margin-top:16px">
+    <div>
+      <div class="sect" style="margin-top:0">1 &middot; DETAILS</div>
+      <div class="fld"><input class="inp" readonly value="${esc(e.name)}"></div>
+      <div class="row" style="gap:12px">
+        <div class="fld" style="flex:1;min-width:150px"><input class="inp" readonly value="${fdate(e.start)} ${ftime(e.start)}"></div>
+        <div class="fld" style="flex:1;min-width:150px"><input class="inp" readonly value="${fdate(e.end)} ${ftime(e.end)}"></div>
+      </div>
+      <div class="fld"><label class="f">ORGANIZED BY</label><span class="chip out">${esc(C(e.club).name)}</span></div>
+      <div class="fld"><label class="f">SUMMARY OF THE EVENT <span class="req">*</span></label>
+        <textarea class="inp" id="rp_sum" oninput="REPF.summary=this.value">${esc(REPF.summary)}</textarea>
+        <div class="err" id="e_sum">Required.</div></div>
+      <div class="fld"><label class="f">PHOTOS/VIDEOS LINK <span class="req">*</span></label>
+        <input class="inp" id="rp_ph" placeholder="drive.iiit.ac.in/&hellip;" value="${esc(REPF.photos)}" oninput="REPF.photos=this.value">
+        <div class="err" id="e_ph">Required.</div></div>
+      <div class="sect">ALLOCATED BUDGET BREAKDOWN</div>
+      <div class="card"><div class="empty" style="padding:16px">Line items + invoices &mdash; unchanged by this concept.</div></div>
+
+      <!-- ================= LESSONS ================= -->
+      <div class="sect" id="lessons-anchor">3 &middot; LESSONS &mdash; REQUIRED</div>
+      <div class="card" style="border:1px solid rgba(30,195,189,.32);background:var(--teal-08)">
+        <div class="spread">
+          <h3>Lessons <span class="req" style="color:var(--red)">*</span></h3>
+          <span class="xs mut" style="font-weight:700;font-variant-numeric:tabular-nums" id="rp_timer">0:00 / target 10:00</span>
+        </div>
+        <div class="sm mut" style="margin:6px 0 16px">Short on purpose &mdash; rough notes beat polished ones.
+          You cannot submit the report without it.</div>
+
+        ${prev&&prevL?`
+        <div class="banner amber" style="margin-bottom:16px">
+          <div class="bt">Did it hold?</div>
+          <div class="sm" style="margin-bottom:8px"><b>${esc(prev.name)} said:</b> ${esc(prevL.different)}</div>
+          ${e.declDifferently?`<div class="sm" style="margin-bottom:12px"><b>You answered at declaration:</b> ${esc(e.declDifferently)}</div>`:""}
+          <div class="seg" id="rp_held">
+            ${["Yes","Partly","No"].map(v=>`<button class="${REPF.heldVerdict===v?'on':''}" onclick="REPF.heldVerdict='${v}';render()">${v}</button>`).join("")}
+          </div>
+          <div class="err" id="e_held">Say whether it held.</div>
+          <div style="margin-top:10px">
+            <input class="inp" id="rp_heldnote" placeholder="One line — what actually happened?"
+              value="${esc(REPF.heldNote)}" oninput="REPF.heldNote=this.value">
+          </div>
+        </div>`:""}
+
+        <div class="fld"><label class="f">WHAT WORKED <span class="req">*</span></label>
+          <textarea class="inp" id="rp_w" placeholder="One per line. Two is plenty."
+            oninput="REPF.worked=this.value">${esc(REPF.worked)}</textarea>
+          <div class="err" id="e_w">Required.</div></div>
+
+        <div class="fld">
+          <label class="f">WHAT BROKE <span class="req">*</span></label>
+          <div class="card" style="box-shadow:none;background:rgba(145,158,171,.08);padding:12px;margin-bottom:12px">
+            <div class="togg ${REPF.nothingBroke?'on':''}" onclick="REPF.nothingBroke=!REPF.nothingBroke;render()">
+              <span class="tk"></span><span class="sm"><b>Nothing broke this time</b></span></div>
+            <div class="help" style="margin-top:6px">Use this when it's true. An honest empty answer is worth more than a filled-in one that isn't.</div>
+          </div>
+          ${REPF.nothingBroke?`<div class="sm mut">Recorded as &ldquo;nothing broke this time&rdquo;. It will show that way on the event.</div>`:`
+          <div id="rp_broke">${REPF.broke.map((b,i)=>`
+            <div class="card" style="padding:12px;margin-bottom:8px;background:rgba(145,158,171,.08);box-shadow:none">
+              <div class="pick" id="rp_bt${i}" style="margin-bottom:8px">${TAGS.map(t=>
+                `<button class="${b.tag===t?'on':''}" data-v="${t}" onclick="pickOne('rp_bt${i}',this);REPF.broke[${i}].tag='${t}'">${t}</button>`).join("")}</div>
+              <textarea class="inp" style="min-height:62px" placeholder="What actually went wrong?"
+                oninput="REPF.broke[${i}].text=this.value">${esc(b.text)}</textarea>
+            </div>`).join("")}</div>
+          <button class="btn grey sm" onclick="REPF.broke.push({tag:'venue',text:''});render()">+ Add another</button>
+          <div class="err" id="e_b">Describe at least one thing that broke, or turn on &ldquo;nothing broke this time&rdquo;.</div>
+          <div class="help">Tags: ${TAGS.map(t=>tagEl(t)).join(" ")} &mdash; failures fall into predictable kinds, so the next organiser can filter for theirs.</div>`}
+        </div>
+
+        <div class="fld"><label class="f">WHAT WOULD YOU DO DIFFERENTLY <span class="req">*</span></label>
+          <textarea class="inp" id="rp_d" placeholder="Written for whoever runs this next, not for Clubs Council."
+            oninput="REPF.different=this.value">${esc(REPF.different)}</textarea>
+          <div class="err" id="e_d">Required.</div></div>
+
+        <div class="fld"><label class="f">WHO SHOULD THE NEXT ORGANISER CALL <span class="req">*</span></label>
+          <div id="rp_call">${REPF.call.map((c,i)=>`
+            <div class="row" style="gap:8px;margin-bottom:8px;align-items:flex-start">
+              <input class="inp" style="flex:1.1;min-width:150px" placeholder="Role &mdash; e.g. Venue desk, Student Life Office"
+                value="${esc(c.role)}" oninput="REPF.call[${i}].role=this.value">
+              <input class="inp" style="flex:1;min-width:150px" placeholder="What for"
+                value="${esc(c.why)}" oninput="REPF.call[${i}].why=this.value">
+            </div>`).join("")}</div>
+          <button class="btn grey sm" onclick="REPF.call.push({role:'',why:''});render()">+ Add another</button>
+          <div class="err" id="e_c">Name at least one role.</div>
+          <div class="help">A <b>role</b>, not a personal number &mdash; so the entry still works after that person graduates.</div></div>
+
+        ${e.shadow?`<div class="fld"><label class="f">SHADOW'S LINE &mdash; ${esc(P(e.shadow).name).toUpperCase()}</label>
+          <input class="inp" placeholder="One line from the shadow: what did you actually touch?"
+            value="${esc(REPF.shadowLine)}" oninput="REPF.shadowLine=this.value">
+          <div class="help">Makes the shadow field show real involvement, not just a name on a form.</div></div>`:""}
+
+        <div class="fld"><label class="f">WHO CAN SEE THESE LESSONS</label>
+          <div class="seg">
+            <button class="${REPF.visibility==='public'?'on':''}" onclick="REPF.visibility='public';render()">Public</button>
+            <button class="${REPF.visibility==='club'?'on':''}" onclick="REPF.visibility='club';render()">Club-only</button>
+          </div>
+          <div class="help">Blunt lessons can stay inside the club. Club-only entries still show in your club's Lessons page and read-backs, and never in another club's common-failures panel.</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sect" style="margin-top:0">2 &middot; ATTENDANCE</div>
+      <div class="card">
+        <div class="fld"><label class="f">EXPECTED</label><input class="inp" readonly value="${e.expected}"></div>
+        <div class="fld"><label class="f">ACTUAL ATTENDANCE <span class="req">*</span></label>
+          <input class="inp" id="rp_act" type="number" value="${esc(REPF.actual)}" oninput="REPF.actual=this.value">
+          <div class="err" id="e_act">Required.</div></div>
+        <div class="fld"><label class="f">PRIZES (IF ANY)</label><input class="inp" oninput="REPF.prizes=this.value" value="${esc(REPF.prizes)}"></div>
+        <div class="fld"><label class="f">FEEDBACK FOR CC/COLLEGE</label><textarea class="inp" style="min-height:70px" oninput="REPF.feedback=this.value">${esc(REPF.feedback)}</textarea></div>
+        <div class="fld"><label class="f">SUBMITTED BY <span class="req">*</span></label>
+          <select class="inp" onchange="REPF.by=this.value">
+            ${Object.values(PEOPLE).filter(p=>p.club===e.club).map(p=>`<option value="${p.id}" ${REPF.by===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}
+          </select></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <button class="btn" style="width:100%" onclick="submitReport('${e.id}')">Save &amp; Submit</button>
+        <div style="height:9px"></div>
+        <button class="btn grey" style="width:100%" onclick="REPF=null;go('manageevent','${e.id}')">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+function jumpLessons(){ const el=$("lessons-anchor"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }
+
+function submitReport(id){
+  const e=ev(id); let bad=false;
+  const fail=(i,f)=>{ if($(i))$(i).classList.add("on"); if(f&&$(f))$(f).classList.add("bad"); bad=true; };
+  ["e_sum","e_ph","e_act","e_w","e_b","e_d","e_c","e_held"].forEach(i=>$(i)&&$(i).classList.remove("on"));
+  const prev=e.repeatOf?ev(e.repeatOf):null;
+  const prevL=prev?visibleLessons(prev):null;
+  if(!REPF.summary.trim()) fail("e_sum","rp_sum");
+  if(!REPF.photos.trim()) fail("e_ph","rp_ph");
+  if(!String(REPF.actual).trim()) fail("e_act","rp_act");
+  if(!REPF.worked.trim()) fail("e_w","rp_w");
+  if(!REPF.nothingBroke && !REPF.broke.some(b=>b.text.trim())) fail("e_b");
+  if(!REPF.different.trim()) fail("e_d","rp_d");
+  if(!REPF.call.some(c=>c.role.trim())) fail("e_c");
+  if(prev&&prevL&&!REPF.heldVerdict) fail("e_held");
+  if(bad){ toast("The report can't be submitted without the lessons section"); return; }
+
+  const mins=Math.max(1,Math.round((Date.now()-REPT0)/60000));
+  e.actual=parseInt(REPF.actual,10);
+  e.report={summary:REPF.summary,photos:REPF.photos,prizes:REPF.prizes||"None"};
+  if(prev&&prevL&&REPF.heldVerdict) e.held={verdict:REPF.heldVerdict,note:REPF.heldNote||"",by:REPF.by};
+  e.lessons={
+    filledBy:REPF.by, filledOn:new Date().toISOString(), minutes:mins, visibility:REPF.visibility,
+    worked:REPF.worked.split("\n").map(s=>s.trim()).filter(Boolean),
+    nothingBroke:REPF.nothingBroke,
+    broke:REPF.nothingBroke?[]:REPF.broke.filter(b=>b.text.trim()),
+    different:REPF.different,
+    call:REPF.call.filter(c=>c.role.trim()),
+    shadowLine:(e.shadow&&REPF.shadowLine.trim())?{by:e.shadow,text:REPF.shadowLine}:null
+  };
+  REPF=null;
+  toast("Report filed with lessons — took about "+mins+" min");
+  go("event",id);
+}
+function tickRepTimer(){
+  const el=$("rp_timer"); if(!el||!REPT0) return;
+  const s=Math.floor((Date.now()-REPT0)/1000);
+  el.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+" / target 10:00";
+  el.style.color = s>600 ? "var(--red)" : "var(--mut)";
+}
+setInterval(tickRepTimer,1000);
+
+/* ============================================================
+   ROUTER — plain hash names, so browser back/forward work
+   and every screen is a shareable, deep-linkable URL
+   ============================================================ */
+const HASH={
+  home:"home", cc:"clubs-council", bodies:"student-bodies", events:"events",
+  event:"event", calendar:"calendar", ach:"achievements", gallery:"gallery", docs:"docs",
+  clubmanage:"club", manage:"manage", manageevent:"manage-event", newevent:"new-event",
+  report:"report", lessons:"lessons", bottlenecks:"bottlenecks", teamnote:"people",
+  members:"members", about:"about"
+};
+const HASH_ORDER=Object.entries(HASH).sort((a,b)=>b[1].length-a[1].length);
+function routeToHash(r){ const base=HASH[r[0]]||"home"; return r[1]?base+"-"+r[1]:base; }
+function hashToRoute(h){
+  h=(h||"").replace(/^#/,"");
+  if(!h) return ["home"];
+  for(const [route,base] of HASH_ORDER){
+    if(h===base) return [route];
+    if(h.indexOf(base+"-")===0) return [route,h.slice(base.length+1)];
+  }
+  return ["home"];
+}
+function sameRoute(a,b){ return a[0]===b[0] && (a[1]||"")===(b[1]||""); }
+
+function go(){
+  const next=[...arguments];
+  ROUTE=next; closeSide();
+  const h=routeToHash(next);
+  if(location.hash.replace(/^#/,"")!==h) location.hash=h;   // pushes a history entry
+  window.scrollTo(0,0); render();
+}
+window.addEventListener("hashchange",()=>{
+  const r=hashToRoute(location.hash);
+  if(sameRoute(r,ROUTE)) return;        // our own go() already rendered this
+  ROUTE=r; closeSide(); window.scrollTo(0,0); render();
+});
+
+function render(){
+  drawNav(); drawTP();
+  const r=ROUTE[0], a=ROUTE[1];
+  let html="";
+  switch(r){
+    case "home": html=vHome(); break;
+    case "events": html=vEvents(); break;
+    case "event": html=vEvent(a); break;
+    case "calendar": html=vCalendar(); break;
+    case "lessons": html=vLessons(); break;
+    case "manage": html=vManage(); break;
+    case "manageevent": html=vManageEvent(a); break;
+    case "newevent": html=vNewEvent(); break;
+    case "report": html=vReport(a); break;
+    case "bottlenecks": html=vBottlenecks(); break;
+    case "teamnote": html=vTeamNote(); break;
+    case "members": html=vMembers(); break;
+    case "about": html=vAbout(); break;
+    case "docs": html=vDocs(); break;
+    case "clubmanage": html=vClubHome(); break;
+    case "cc": html=vStub("Clubs Council"); break;
+    case "bodies": html=vStub("Student Bodies"); break;
+    case "ach": html=vStub("Achievements"); break;
+    case "gallery": html=vStub("Gallery"); break;
+    default: html=vHome();
+  }
+  $("page").innerHTML=html;
+  $("pav").textContent=me().init; $("pav").style.background=me().color;
+  $("pnm").textContent=me().name; $("prl").textContent=me().role+" · "+C(me().club).short;
+  tickRepTimer();
+}
+/* re-render but keep focus+caret in a live text field */
+function renderKeep(el){
+  const id=el.id, p=el.selectionStart;
+  render();
+  const n=id?$(id):null;
+  if(n){ n.focus(); try{ n.setSelectionRange(p,p);}catch(_){} }
+}
+function syncPB(){ const b=$("protobar"); if(b) document.documentElement.style.setProperty("--pb", b.offsetHeight+"px"); }
+window.addEventListener("resize",()=>{ if(window.innerWidth>900) closeSide(); syncPB(); });
+syncPB(); setTimeout(syncPB,300);
+
+if(!location.hash) history.replaceState(null,"","#home");
+ROUTE=hashToRoute(location.hash);
+$("tp").classList.toggle("min",TPMIN);
+$("tpcar").innerHTML = TPMIN?"&#9656;":"&#9662;";
+render();
+</script>
+</body>
+</html>

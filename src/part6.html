@@ -1,0 +1,574 @@
+<script>
+/* ============================================================
+   NEW EVENT DECLARATION
+   recurring link (explicit, no name matching) + common failures
+   + shadow + junior-led
+   ============================================================ */
+let NEWF = null;
+function freshForm(){ return {name:"",starts:"",ends:"",aud:["UG 1","UG 2","UG 3"],desc:"",poc:ME,
+  shadow:"",shadowTasks:[],juniorLed:false,collab:false,recurring:false,repeatOf:"",
+  juniors:[],supervisor:"",mode:"Offline",expected:"",venue:"",alt:"",budget:"",
+  outdoor:false,openToAll:false,equipReq:false,differently:"",planned:{}}; }
+
+/* ---- previous editions of this club, newest first ---- */
+function previousEditions(){
+  return EVENTS.filter(e=>e.club===me().club && isPast(e))
+    .sort((a,b)=>d(b.start)-d(a.start));
+}
+
+function readbackBlock(){
+  if(!NEWF.recurring) return "";
+  if(!NEWF.repeatOf){
+    return `<div class="banner amber" style="margin:14px 0">
+      <div class="bt">Pick the previous edition</div>
+      <div class="sm">Choose which event this repeats and its lessons open here. Needed before you can submit.</div>
+    </div>`;
+  }
+  const e=ev(NEWF.repeatOf), l=visibleLessons(e);
+  if(!l){
+    return `<div class="banner amber" style="margin:14px 0">
+      <div class="bt">${esc(e.name)} has no lessons recorded</div>
+      <div class="sm">Nothing to read back. The link is still stored, so next year's edition can trace the chain.</div>
+    </div>`;
+  }
+  return `
+  <div class="banner teal" style="margin:14px 0">
+    <div class="bt">Last time &mdash; ${esc(e.name)}, ${fdate(e.start)}</div>
+    <div class="sm mut" style="margin-bottom:12px">Read this before you finish declaring. Making lessons mandatory solves writing them, not reading them &mdash; this is the part that gets them read.</div>
+
+    ${l.nothingBroke?`<div class="lsn" style="border-color:var(--mut);margin-bottom:12px">
+      <div class="hd">WHAT BROKE LAST TIME</div><div class="mut">Nothing broke that time.</div></div>`:`
+    <div class="lsn bad" style="margin-bottom:12px"><div class="hd">WHAT BROKE LAST TIME</div>
+      <ul>${l.broke.map(b=>`<li>${tagEl(b.tag)} ${esc(b.text)}</li>`).join("")}</ul></div>`}
+    <div class="lsn diff" style="margin-bottom:12px"><div class="hd">WHAT THEY SAID TO DO DIFFERENTLY</div><div>${esc(l.different)}</div></div>
+    <div class="lsn call" style="margin-bottom:4px"><div class="hd">WHO TO CALL</div>
+      <ul>${l.call.map(c=>`<li><b>${esc(c.role)}</b> <span class="mut">&mdash; ${esc(c.why)}</span></li>`).join("")}</ul></div>
+
+    <div style="margin-top:16px">
+      <label class="f">WHAT WILL YOU DO DIFFERENTLY? <span class="req">*</span></label>
+      <textarea class="inp" id="nf_diff" placeholder="Answer the lessons above. This goes on the declaration, and you'll be asked afterwards whether it held."
+        oninput="NEWF.differently=this.value">${esc(NEWF.differently)}</textarea>
+      <div class="err" id="e_diff">Required for a recurring event.</div>
+      <div class="help">Required. After the event you'll be asked &ldquo;did it hold?&rdquo; against this answer.</div>
+    </div>
+    <div style="margin-top:10px"><button class="btn ghost sm" onclick="go('event','${e.id}')">Open the full ${esc(e.name)} write-up</button></div>
+  </div>`;
+}
+
+/* ---- common failures across all clubs' public lessons ---- */
+function campusFailures(){
+  const rows=[];
+  EVENTS.forEach(e=>{ const l=visibleLessons(e); if(!l||l.nothingBroke||!l.broke) return;
+    l.broke.forEach((b,i)=>rows.push({tag:b.tag,text:b.text,ev:e,key:e.id+"_"+i})); });
+  return rows;
+}
+function commonFailureTags(){
+  const tags=[], why={};
+  const add=(t,r)=>{ if(!tags.includes(t)){tags.push(t);why[t]=r;} };
+  if(NEWF.outdoor) add("weather","this is an outdoor or open-air venue");
+  if(NEWF.openToAll) add("footfall","it's open to all with no registration");
+  if(parseInt(NEWF.expected||0,10)>=100) add("footfall","you're expecting "+NEWF.expected+" people");
+  if(NEWF.equipReq) add("equipment","you've asked for college equipment");
+  if(!tags.length){
+    const c={}; campusFailures().forEach(r=>c[r.tag]=(c[r.tag]||0)+1);
+    Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,2)
+      .forEach(([t])=>add(t,"one of the most common failures on campus"));
+  }
+  return {tags,why};
+}
+function commonFailuresPanel(){
+  const {tags,why}=commonFailureTags();
+  /* the chosen previous edition is already shown in full in the read-back above */
+  const all=campusFailures().filter(r=>r.ev.id!==NEWF.repeatOf);
+  const groups=tags.map(t=>({tag:t,why:why[t],rows:all.filter(r=>r.tag===t).slice(0,2)}))
+                   .filter(g=>g.rows.length);
+  if(!groups.length) return "";
+  const done=Object.keys(NEWF.planned).filter(k=>NEWF.planned[k]).length;
+  const total=groups.reduce((n,g)=>n+g.rows.length,0);
+  return `
+  <div class="card" style="border:1px solid rgba(255,193,7,.24);background:rgba(255,193,7,.06)">
+    <div class="spread" style="margin-bottom:4px">
+      <h3>Common failures for events like this</h3>
+      <span class="xs mut" style="font-weight:700">${done}/${total} planned for</span>
+    </div>
+    <div class="sm mut" style="margin-bottom:14px">Drawn from every club's public lessons, not just yours.
+      ${NEWF.recurring&&NEWF.repeatOf?"Your own last edition is in the read-back above.":""}</div>
+    ${groups.map(g=>`
+      <div style="margin-bottom:16px">
+        <div class="xs mut" style="margin-bottom:8px">${tagEl(g.tag)} shown because ${esc(g.why)}</div>
+        ${g.rows.map(r=>`
+          <div class="row" style="gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">
+            <button class="tbar" style="flex:0 0 auto;padding:4px;color:${NEWF.planned[r.key]?'var(--green)':'var(--mut)'}"
+              onclick="NEWF.planned['${r.key}']=!NEWF.planned['${r.key}'];render()"
+              title="We've planned for this">${NEWF.planned[r.key]?"&#9745;":"&#9744;"}</button>
+            <div style="flex:1;min-width:0">
+              <div class="sm">${esc(r.text)}</div>
+              <div class="xs mut" style="margin-top:3px">${esc(r.ev.name)} &middot; ${esc(C(r.ev.club).short)} &middot; ${fshort(r.ev.start)}</div>
+            </div>
+          </div>`).join("")}
+      </div>`).join("")}
+    <div class="help">Ticking is optional and nothing is blocked by it &mdash; it's a prompt, not a checklist you must clear.</div>
+  </div>`;
+}
+
+function vNewEvent(){
+  if(!NEWF) NEWF = freshForm();
+  const clubPeople=Object.values(PEOPLE).filter(p=>p.club===me().club);
+  const ug2=clubPeople.filter(p=>p.year==="UG2");
+  const seniors=clubPeople.filter(p=>p.year==="UG4+"||p.role.indexOf("Advisor")>=0||p.role==="Coordinator");
+  const SHTASKS=[["venue","Venue"],["budget","Budget"],["approvals","Approvals"],["eventday","Event day"]];
+  const prev=previousEditions();
+  return `
+  <div class="crumb" onclick="go('manage')">&#8592; Manage Events</div>
+  <h1>Create a New Event</h1>
+
+  <div class="grid" style="grid-template-columns:minmax(0,1.55fr) minmax(240px,1fr);gap:20px;margin-top:16px">
+    <div>
+      <div class="sect" style="margin:0 0 12px">DETAILS</div>
+      <div class="card" style="margin-bottom:18px">
+        <div class="grid" style="gap:12px">
+          <div class="togg ${NEWF.collab?'on':''}" onclick="NEWF.collab=!NEWF.collab;render()"><span class="tk"></span><span class="sm">Collaboration event</span></div>
+          <div class="togg ${NEWF.recurring?'on':''}" onclick="toggleRecurring()"><span class="tk"></span><span class="sm">Recurring event <span class="mut">&mdash; we've run this before</span></span></div>
+          <div class="togg ${NEWF.juniorLed?'on':''}" onclick="NEWF.juniorLed=!NEWF.juniorLed;render()"><span class="tk"></span><span class="sm">Junior-led event <span class="mut">&mdash; juniors run it, a senior supervises</span></span></div>
+        </div>
+      </div>
+
+      <div class="fld">
+        <input class="inp" id="nf_name" placeholder="Name *" value="${esc(NEWF.name)}" oninput="NEWF.name=this.value">
+        <div class="err" id="e_name">Give the event a name.</div>
+        <div class="help">Free text. Renaming an edition doesn't break the link to the previous one.</div>
+      </div>
+
+      ${NEWF.recurring?`
+      <div class="fld">
+        <label class="f">PREVIOUS EDITION <span class="req">*</span></label>
+        <select class="inp" id="nf_prev" onchange="NEWF.repeatOf=this.value;render()">
+          <option value="">Select the event this repeats&hellip;</option>
+          ${prev.map(p=>`<option value="${p.id}" ${NEWF.repeatOf===p.id?"selected":""}>${esc(p.name)} · ${fshort(p.start)}${visibleLessons(p)?" — has lessons":" — no lessons"}</option>`).join("")}
+        </select>
+        <div class="err" id="e_prev">Choose which event this repeats.</div>
+      </div>`:""}
+
+      ${readbackBlock()}
+
+      <div class="row" style="gap:12px;align-items:flex-start">
+        <div class="fld" style="flex:1;min-width:150px"><label class="f">STARTS <span class="req">*</span></label>
+          <input class="inp" type="datetime-local" id="nf_starts" value="${esc(NEWF.starts)}" oninput="NEWF.starts=this.value">
+          <div class="err" id="e_starts">Required.</div></div>
+        <div class="fld" style="flex:1;min-width:150px"><label class="f">ENDS <span class="req">*</span></label>
+          <input class="inp" type="datetime-local" id="nf_ends" value="${esc(NEWF.ends)}" oninput="NEWF.ends=this.value"></div>
+      </div>
+      <div class="fld" style="margin-top:-8px">
+        <span class="sm" style="color:var(--teal);cursor:pointer;font-weight:700" onclick="go('calendar')">Check the calendar for clashes &rsaquo;</span>
+      </div>
+
+      <div class="fld"><label class="f">AUDIENCE</label>
+        <div class="pick" id="nf_aud">${["UG 1","UG 2","UG 3","UG 4+","PG","Staff","Faculty","Internal"].map(a=>
+          `<button class="${NEWF.aud.includes(a)?'on':''}" data-v="${a}" onclick="toggleMulti(this);NEWF.aud=pickMulti('nf_aud')">${a}</button>`).join("")}</div></div>
+
+      <div class="fld"><textarea class="inp" placeholder="Description" oninput="NEWF.desc=this.value">${esc(NEWF.desc)}</textarea></div>
+
+      <div class="fld"><label class="f">POINT OF CONTACT <span class="req">*</span></label>
+        <select class="inp" onchange="NEWF.poc=this.value">
+          ${clubPeople.map(p=>`<option value="${p.id}" ${NEWF.poc===p.id?"selected":""}>${esc(p.name)} &mdash; ${esc(p.role)}</option>`).join("")}
+        </select></div>
+
+      ${commonFailuresPanel()}
+
+      <!-- ===== SHADOW ===== -->
+      <div class="card" style="border:1px solid rgba(30,195,189,.24);background:var(--teal-08)">
+        <h3>UG2 shadow <span class="req" style="color:var(--red)">*</span></h3>
+        <div class="sm mut" style="margin:6px 0 14px">One UG2 named on every declaration, with the parts of the job they shadow.
+          The shadow writes one line in the lessons afterwards, so the field shows real involvement rather than a name.</div>
+        <div class="fld" style="margin-bottom:12px">
+          <select class="inp" id="nf_shadow" onchange="NEWF.shadow=this.value">
+            <option value="">Select a UG2 member&hellip;</option>
+            ${ug2.map(p=>`<option value="${p.id}" ${NEWF.shadow===p.id?"selected":""}>${esc(p.name)} (${p.year})</option>`).join("")}
+          </select>
+          <div class="err" id="e_shadow">Every declaration needs a named shadow.</div>
+        </div>
+        <label class="f">TASKS THEY SHADOW <span class="req">*</span></label>
+        <div class="pick" id="nf_shtasks">${SHTASKS.map(([v,lb])=>
+          `<button class="${NEWF.shadowTasks.includes(v)?'on':''}" data-v="${v}" onclick="toggleMulti(this);NEWF.shadowTasks=pickMulti('nf_shtasks')">${lb}</button>`).join("")}</div>
+        <div class="err" id="e_shtasks">Pick at least one.</div>
+        ${why(`<b>Why.</b> Successors are chosen by watching execution, not the skills that fail later. The shadow's one line puts what they actually touched on record.`)}
+      </div>
+
+      <!-- ===== JUNIOR-LED ===== -->
+      ${NEWF.juniorLed?`
+      <div class="card" style="border:1px solid rgba(158,158,255,.24);background:var(--violet-soft)">
+        <h3>Junior-led event</h3>
+        <div class="sm mut" style="margin:6px 0 14px">Juniors run it. One named senior supervises and signs them off afterwards.</div>
+        <div class="fld"><label class="f">JUNIORS LEADING <span class="req">*</span></label>
+          <div class="pick" id="nf_jun">${clubPeople.filter(p=>p.year==="UG2"||p.year==="UG3").map(p=>
+            `<button class="${NEWF.juniors.includes(p.id)?'on':''}" data-v="${p.id}" onclick="toggleMulti(this);NEWF.juniors=pickMulti('nf_jun')">${esc(p.name)}</button>`).join("")}</div>
+          <div class="err" id="e_jun">Name at least one junior.</div></div>
+        <div class="fld"><label class="f">SUPERVISING SENIOR <span class="req">*</span></label>
+          <select class="inp" id="nf_sup" onchange="NEWF.supervisor=this.value">
+            <option value="">Select&hellip;</option>
+            ${seniors.map(p=>`<option value="${p.id}" ${NEWF.supervisor===p.id?"selected":""}>${esc(p.name)} &mdash; ${esc(p.role)}</option>`).join("")}
+          </select><div class="err" id="e_sup">A junior-led event needs one named supervising senior.</div></div>
+        <label class="f">JUNIORS MUST OWN</label>
+        <div class="sm" style="columns:2;column-gap:28px">
+          <div>&#10003;&nbsp; The declaration</div><div>&#10003;&nbsp; The budget</div>
+          <div>&#10003;&nbsp; The team</div><div>&#10003;&nbsp; Event day</div>
+        </div>
+        <div class="help">Fixed, not optional &mdash; the hard parts are the point. The senior answers questions and signs off; they don't file it.</div>
+        ${why(`<b>Why.</b> A single handover can't prepare anyone; clubs that cope best keep seniors involved for months. Juniors must own the hard parts, because selection only watches execution.`)}
+      </div>`:""}
+
+      <div class="sect">BUDGET</div>
+      <div class="card">
+        <input class="inp" placeholder="Total proposed amount (&#8377;)" value="${esc(NEWF.budget)}" oninput="NEWF.budget=this.value">
+        <div class="help">The real form takes line items here. Not mocked up &mdash; unchanged by this concept.</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sect" style="margin-top:0">VENUE</div>
+      <div class="card">
+        <label class="f">MODE</label>
+        <div class="seg">${["Online","Hybrid","Offline"].map(x=>
+          `<button class="${NEWF.mode===x?'on':''}" onclick="NEWF.mode='${x}';render()">${x}</button>`).join("")}</div>
+        ${NEWF.mode!=="Online"?`
+        <div class="fld" style="margin-top:14px"><label class="f">VENUE</label>
+          <input class="inp" placeholder="e.g. Himalaya 105" value="${esc(NEWF.venue)}" oninput="NEWF.venue=this.value"></div>
+        <div class="fld"><label class="f">ALTERNATE</label>
+          <input class="inp" placeholder="e.g. SH-1" value="${esc(NEWF.alt)}" oninput="NEWF.alt=this.value"></div>
+        <div class="togg ${NEWF.outdoor?'on':''}" style="margin-bottom:14px" onclick="NEWF.outdoor=!NEWF.outdoor;render()">
+          <span class="tk"></span><span class="sm">Outdoor / open-air</span></div>`:""}
+        <div class="fld" style="margin-top:14px"><label class="f">EXPECTED PARTICIPATION <span class="req">*</span></label>
+          <input class="inp" id="nf_exp" type="number" placeholder="0" value="${esc(NEWF.expected)}" oninput="NEWF.expected=this.value;render()">
+          <div class="err" id="e_exp">Required.</div></div>
+        <div class="togg ${NEWF.openToAll?'on':''}" style="margin-bottom:12px" onclick="NEWF.openToAll=!NEWF.openToAll;render()">
+          <span class="tk"></span><span class="sm">Open to all &mdash; no registration</span></div>
+        <div class="togg ${NEWF.equipReq?'on':''}" onclick="NEWF.equipReq=!NEWF.equipReq;render()">
+          <span class="tk"></span><span class="sm">College equipment requested</span></div>
+      </div>
+
+      <div class="sect">MEDIA</div>
+      <div class="card"><div style="border:1px dashed var(--dash);border-radius:10px;padding:26px 14px;text-align:center">
+        <b>Select (or drop) file</b><div class="xs mut" style="margin-top:4px">Poster &mdash; unchanged by this concept</div></div></div>
+
+      <div class="card" style="margin-top:16px">
+        <button class="btn" style="width:100%" onclick="submitNew()">Save &amp; Submit</button>
+        <div style="height:9px"></div>
+        <button class="btn ghost" style="width:100%" onclick="toast('Saved as draft')">Save As Draft</button>
+        <div style="height:9px"></div>
+        <button class="btn grey" style="width:100%" onclick="NEWF=null;go('manage')">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+function toggleRecurring(){ NEWF.recurring=!NEWF.recurring; if(!NEWF.recurring){NEWF.repeatOf="";NEWF.differently="";} render(); }
+
+function submitNew(){
+  let bad=false;
+  const fail=(id,f)=>{ if($(id))$(id).classList.add("on"); if(f&&$(f))$(f).classList.add("bad"); bad=true; };
+  ["e_name","e_starts","e_shadow","e_shtasks","e_exp","e_diff","e_jun","e_sup","e_prev"].forEach(i=>$(i)&&$(i).classList.remove("on"));
+  if(!NEWF.name.trim()) fail("e_name","nf_name");
+  if(!NEWF.starts) fail("e_starts","nf_starts");
+  if(!NEWF.shadow) fail("e_shadow","nf_shadow");
+  if(!NEWF.shadowTasks.length) fail("e_shtasks");
+  if(!NEWF.expected) fail("e_exp","nf_exp");
+  if(NEWF.recurring && !NEWF.repeatOf) fail("e_prev","nf_prev");
+  if(NEWF.recurring && NEWF.repeatOf && visibleLessons(ev(NEWF.repeatOf)) && !NEWF.differently.trim()) fail("e_diff","nf_diff");
+  if(NEWF.juniorLed){ if(!NEWF.juniors.length) fail("e_jun"); if(!NEWF.supervisor) fail("e_sup"); }
+  if(bad){ toast("Some required fields are missing"); return; }
+
+  const club=me().club, c=C(club);
+  const n=EVENTS.filter(e=>e.club===club).length+40;
+  const id="new"+Date.now();
+  const prev=NEWF.repeatOf?ev(NEWF.repeatOf):null;
+  EVENTS.push({
+    id, club, code:c.code+"2627"+String(n).padStart(3,"0"), name:NEWF.name.trim(),
+    start:NEWF.starts, end:NEWF.ends||NEWF.starts, venue:NEWF.venue||"TBD", alt:NEWF.alt||"—",
+    equipment:NEWF.equipReq?"Requested":"None requested",
+    budget:parseInt(NEWF.budget||0,10)||0, spent:null,
+    expected:parseInt(NEWF.expected,10)||0, actual:null, status:"pending",
+    series: prev?prev.series:NEWF.name.trim().replace(/\s*'\d\d$/,""),
+    repeatOf: prev?prev.id:null,
+    declDifferently: NEWF.differently.trim()||null,
+    outdoor:NEWF.outdoor, openToAll:NEWF.openToAll,
+    poc:NEWF.poc, shadow:NEWF.shadow, shadowTasks:NEWF.shadowTasks,
+    handover:NEWF.juniorLed, supervisor:NEWF.supervisor||null, juniorsLed:NEWF.juniors, signedOff:false,
+    desc:NEWF.desc||"—", report:null, lessons:null, bottlenecks:[]
+  });
+  NEWF=null;
+  toast("Declared. Clubs Council has it.");
+  go("manageevent",id);
+}
+
+/* ============================================================
+   EVENT REPORT
+   ============================================================ */
+let REPF=null, REPT0=0;
+function freshRep(){ return {actual:"",summary:"",photos:"",prizes:"",feedback:"",by:ME,
+  worked:"",nothingBroke:false,broke:[{tag:"venue",text:""}],different:"",call:[{role:"",why:""}],
+  shadowLine:"",visibility:"public",heldVerdict:"",heldNote:""}; }
+
+function vReport(id){
+  const e=ev(id); if(!e) return `<div class="empty">Not found.</div>`;
+  if(!REPF||REPF._id!==id){ REPF=freshRep(); REPF._id=id; REPT0=Date.now(); }
+  const prev=e.repeatOf?ev(e.repeatOf):null;
+  const prevL=prev?visibleLessons(prev):null;
+  return `
+  <div class="crumb" onclick="go('manageevent','${e.id}')">&#8592; ${esc(e.name)}</div>
+  <h1>Create Event Report</h1>
+  <div class="banner teal" style="margin:14px 0">
+    <div class="bt">This report has three parts</div>
+    <div class="sm">Details &middot; Attendance &middot; <b>Lessons &mdash; required</b>.
+      <span style="color:var(--teal);cursor:pointer;font-weight:700" onclick="jumpLessons()">Jump to the lessons section &rsaquo;</span></div>
+  </div>
+
+  <div class="grid" style="grid-template-columns:minmax(0,1.55fr) minmax(240px,1fr);gap:20px;margin-top:16px">
+    <div>
+      <div class="sect" style="margin-top:0">1 &middot; DETAILS</div>
+      <div class="fld"><input class="inp" readonly value="${esc(e.name)}"></div>
+      <div class="row" style="gap:12px">
+        <div class="fld" style="flex:1;min-width:150px"><input class="inp" readonly value="${fdate(e.start)} ${ftime(e.start)}"></div>
+        <div class="fld" style="flex:1;min-width:150px"><input class="inp" readonly value="${fdate(e.end)} ${ftime(e.end)}"></div>
+      </div>
+      <div class="fld"><label class="f">ORGANIZED BY</label><span class="chip out">${esc(C(e.club).name)}</span></div>
+      <div class="fld"><label class="f">SUMMARY OF THE EVENT <span class="req">*</span></label>
+        <textarea class="inp" id="rp_sum" oninput="REPF.summary=this.value">${esc(REPF.summary)}</textarea>
+        <div class="err" id="e_sum">Required.</div></div>
+      <div class="fld"><label class="f">PHOTOS/VIDEOS LINK <span class="req">*</span></label>
+        <input class="inp" id="rp_ph" placeholder="drive.iiit.ac.in/&hellip;" value="${esc(REPF.photos)}" oninput="REPF.photos=this.value">
+        <div class="err" id="e_ph">Required.</div></div>
+      <div class="sect">ALLOCATED BUDGET BREAKDOWN</div>
+      <div class="card"><div class="empty" style="padding:16px">Line items + invoices &mdash; unchanged by this concept.</div></div>
+
+      <!-- ================= LESSONS ================= -->
+      <div class="sect" id="lessons-anchor">3 &middot; LESSONS &mdash; REQUIRED</div>
+      <div class="card" style="border:1px solid rgba(30,195,189,.32);background:var(--teal-08)">
+        <div class="spread">
+          <h3>Lessons <span class="req" style="color:var(--red)">*</span></h3>
+          <span class="xs mut" style="font-weight:700;font-variant-numeric:tabular-nums" id="rp_timer">0:00 / target 10:00</span>
+        </div>
+        <div class="sm mut" style="margin:6px 0 16px">Short on purpose &mdash; rough notes beat polished ones.
+          You cannot submit the report without it.</div>
+
+        ${prev&&prevL?`
+        <div class="banner amber" style="margin-bottom:16px">
+          <div class="bt">Did it hold?</div>
+          <div class="sm" style="margin-bottom:8px"><b>${esc(prev.name)} said:</b> ${esc(prevL.different)}</div>
+          ${e.declDifferently?`<div class="sm" style="margin-bottom:12px"><b>You answered at declaration:</b> ${esc(e.declDifferently)}</div>`:""}
+          <div class="seg" id="rp_held">
+            ${["Yes","Partly","No"].map(v=>`<button class="${REPF.heldVerdict===v?'on':''}" onclick="REPF.heldVerdict='${v}';render()">${v}</button>`).join("")}
+          </div>
+          <div class="err" id="e_held">Say whether it held.</div>
+          <div style="margin-top:10px">
+            <input class="inp" id="rp_heldnote" placeholder="One line — what actually happened?"
+              value="${esc(REPF.heldNote)}" oninput="REPF.heldNote=this.value">
+          </div>
+        </div>`:""}
+
+        <div class="fld"><label class="f">WHAT WORKED <span class="req">*</span></label>
+          <textarea class="inp" id="rp_w" placeholder="One per line. Two is plenty."
+            oninput="REPF.worked=this.value">${esc(REPF.worked)}</textarea>
+          <div class="err" id="e_w">Required.</div></div>
+
+        <div class="fld">
+          <label class="f">WHAT BROKE <span class="req">*</span></label>
+          <div class="card" style="box-shadow:none;background:rgba(145,158,171,.08);padding:12px;margin-bottom:12px">
+            <div class="togg ${REPF.nothingBroke?'on':''}" onclick="REPF.nothingBroke=!REPF.nothingBroke;render()">
+              <span class="tk"></span><span class="sm"><b>Nothing broke this time</b></span></div>
+            <div class="help" style="margin-top:6px">Use this when it's true. An honest empty answer is worth more than a filled-in one that isn't.</div>
+          </div>
+          ${REPF.nothingBroke?`<div class="sm mut">Recorded as &ldquo;nothing broke this time&rdquo;. It will show that way on the event.</div>`:`
+          <div id="rp_broke">${REPF.broke.map((b,i)=>`
+            <div class="card" style="padding:12px;margin-bottom:8px;background:rgba(145,158,171,.08);box-shadow:none">
+              <div class="pick" id="rp_bt${i}" style="margin-bottom:8px">${TAGS.map(t=>
+                `<button class="${b.tag===t?'on':''}" data-v="${t}" onclick="pickOne('rp_bt${i}',this);REPF.broke[${i}].tag='${t}'">${t}</button>`).join("")}</div>
+              <textarea class="inp" style="min-height:62px" placeholder="What actually went wrong?"
+                oninput="REPF.broke[${i}].text=this.value">${esc(b.text)}</textarea>
+            </div>`).join("")}</div>
+          <button class="btn grey sm" onclick="REPF.broke.push({tag:'venue',text:''});render()">+ Add another</button>
+          <div class="err" id="e_b">Describe at least one thing that broke, or turn on &ldquo;nothing broke this time&rdquo;.</div>
+          <div class="help">Tags: ${TAGS.map(t=>tagEl(t)).join(" ")} &mdash; failures fall into predictable kinds, so the next organiser can filter for theirs.</div>`}
+        </div>
+
+        <div class="fld"><label class="f">WHAT WOULD YOU DO DIFFERENTLY <span class="req">*</span></label>
+          <textarea class="inp" id="rp_d" placeholder="Written for whoever runs this next, not for Clubs Council."
+            oninput="REPF.different=this.value">${esc(REPF.different)}</textarea>
+          <div class="err" id="e_d">Required.</div></div>
+
+        <div class="fld"><label class="f">WHO SHOULD THE NEXT ORGANISER CALL <span class="req">*</span></label>
+          <div id="rp_call">${REPF.call.map((c,i)=>`
+            <div class="row" style="gap:8px;margin-bottom:8px;align-items:flex-start">
+              <input class="inp" style="flex:1.1;min-width:150px" placeholder="Role &mdash; e.g. Venue desk, Student Life Office"
+                value="${esc(c.role)}" oninput="REPF.call[${i}].role=this.value">
+              <input class="inp" style="flex:1;min-width:150px" placeholder="What for"
+                value="${esc(c.why)}" oninput="REPF.call[${i}].why=this.value">
+            </div>`).join("")}</div>
+          <button class="btn grey sm" onclick="REPF.call.push({role:'',why:''});render()">+ Add another</button>
+          <div class="err" id="e_c">Name at least one role.</div>
+          <div class="help">A <b>role</b>, not a personal number &mdash; so the entry still works after that person graduates.</div></div>
+
+        ${e.shadow?`<div class="fld"><label class="f">SHADOW'S LINE &mdash; ${esc(P(e.shadow).name).toUpperCase()}</label>
+          <input class="inp" placeholder="One line from the shadow: what did you actually touch?"
+            value="${esc(REPF.shadowLine)}" oninput="REPF.shadowLine=this.value">
+          <div class="help">Makes the shadow field show real involvement, not just a name on a form.</div></div>`:""}
+
+        <div class="fld"><label class="f">WHO CAN SEE THESE LESSONS</label>
+          <div class="seg">
+            <button class="${REPF.visibility==='public'?'on':''}" onclick="REPF.visibility='public';render()">Public</button>
+            <button class="${REPF.visibility==='club'?'on':''}" onclick="REPF.visibility='club';render()">Club-only</button>
+          </div>
+          <div class="help">Blunt lessons can stay inside the club. Club-only entries still show in your club's Lessons page and read-backs, and never in another club's common-failures panel.</div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sect" style="margin-top:0">2 &middot; ATTENDANCE</div>
+      <div class="card">
+        <div class="fld"><label class="f">EXPECTED</label><input class="inp" readonly value="${e.expected}"></div>
+        <div class="fld"><label class="f">ACTUAL ATTENDANCE <span class="req">*</span></label>
+          <input class="inp" id="rp_act" type="number" value="${esc(REPF.actual)}" oninput="REPF.actual=this.value">
+          <div class="err" id="e_act">Required.</div></div>
+        <div class="fld"><label class="f">PRIZES (IF ANY)</label><input class="inp" oninput="REPF.prizes=this.value" value="${esc(REPF.prizes)}"></div>
+        <div class="fld"><label class="f">FEEDBACK FOR CC/COLLEGE</label><textarea class="inp" style="min-height:70px" oninput="REPF.feedback=this.value">${esc(REPF.feedback)}</textarea></div>
+        <div class="fld"><label class="f">SUBMITTED BY <span class="req">*</span></label>
+          <select class="inp" onchange="REPF.by=this.value">
+            ${Object.values(PEOPLE).filter(p=>p.club===e.club).map(p=>`<option value="${p.id}" ${REPF.by===p.id?"selected":""}>${esc(p.name)}</option>`).join("")}
+          </select></div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <button class="btn" style="width:100%" onclick="submitReport('${e.id}')">Save &amp; Submit</button>
+        <div style="height:9px"></div>
+        <button class="btn grey" style="width:100%" onclick="REPF=null;go('manageevent','${e.id}')">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+function jumpLessons(){ const el=$("lessons-anchor"); if(el) el.scrollIntoView({behavior:"smooth",block:"start"}); }
+
+function submitReport(id){
+  const e=ev(id); let bad=false;
+  const fail=(i,f)=>{ if($(i))$(i).classList.add("on"); if(f&&$(f))$(f).classList.add("bad"); bad=true; };
+  ["e_sum","e_ph","e_act","e_w","e_b","e_d","e_c","e_held"].forEach(i=>$(i)&&$(i).classList.remove("on"));
+  const prev=e.repeatOf?ev(e.repeatOf):null;
+  const prevL=prev?visibleLessons(prev):null;
+  if(!REPF.summary.trim()) fail("e_sum","rp_sum");
+  if(!REPF.photos.trim()) fail("e_ph","rp_ph");
+  if(!String(REPF.actual).trim()) fail("e_act","rp_act");
+  if(!REPF.worked.trim()) fail("e_w","rp_w");
+  if(!REPF.nothingBroke && !REPF.broke.some(b=>b.text.trim())) fail("e_b");
+  if(!REPF.different.trim()) fail("e_d","rp_d");
+  if(!REPF.call.some(c=>c.role.trim())) fail("e_c");
+  if(prev&&prevL&&!REPF.heldVerdict) fail("e_held");
+  if(bad){ toast("The report can't be submitted without the lessons section"); return; }
+
+  const mins=Math.max(1,Math.round((Date.now()-REPT0)/60000));
+  e.actual=parseInt(REPF.actual,10);
+  e.report={summary:REPF.summary,photos:REPF.photos,prizes:REPF.prizes||"None"};
+  if(prev&&prevL&&REPF.heldVerdict) e.held={verdict:REPF.heldVerdict,note:REPF.heldNote||"",by:REPF.by};
+  e.lessons={
+    filledBy:REPF.by, filledOn:new Date().toISOString(), minutes:mins, visibility:REPF.visibility,
+    worked:REPF.worked.split("\n").map(s=>s.trim()).filter(Boolean),
+    nothingBroke:REPF.nothingBroke,
+    broke:REPF.nothingBroke?[]:REPF.broke.filter(b=>b.text.trim()),
+    different:REPF.different,
+    call:REPF.call.filter(c=>c.role.trim()),
+    shadowLine:(e.shadow&&REPF.shadowLine.trim())?{by:e.shadow,text:REPF.shadowLine}:null
+  };
+  REPF=null;
+  toast("Report filed with lessons — took about "+mins+" min");
+  go("event",id);
+}
+function tickRepTimer(){
+  const el=$("rp_timer"); if(!el||!REPT0) return;
+  const s=Math.floor((Date.now()-REPT0)/1000);
+  el.textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")+" / target 10:00";
+  el.style.color = s>600 ? "var(--red)" : "var(--mut)";
+}
+setInterval(tickRepTimer,1000);
+
+/* ============================================================
+   ROUTER — plain hash names, so browser back/forward work
+   and every screen is a shareable, deep-linkable URL
+   ============================================================ */
+const HASH={
+  home:"home", cc:"clubs-council", bodies:"student-bodies", events:"events",
+  event:"event", calendar:"calendar", ach:"achievements", gallery:"gallery", docs:"docs",
+  clubmanage:"club", manage:"manage", manageevent:"manage-event", newevent:"new-event",
+  report:"report", lessons:"lessons", bottlenecks:"bottlenecks", teamnote:"people",
+  members:"members", about:"about"
+};
+const HASH_ORDER=Object.entries(HASH).sort((a,b)=>b[1].length-a[1].length);
+function routeToHash(r){ const base=HASH[r[0]]||"home"; return r[1]?base+"-"+r[1]:base; }
+function hashToRoute(h){
+  h=(h||"").replace(/^#/,"");
+  if(!h) return ["home"];
+  for(const [route,base] of HASH_ORDER){
+    if(h===base) return [route];
+    if(h.indexOf(base+"-")===0) return [route,h.slice(base.length+1)];
+  }
+  return ["home"];
+}
+function sameRoute(a,b){ return a[0]===b[0] && (a[1]||"")===(b[1]||""); }
+
+function go(){
+  const next=[...arguments];
+  ROUTE=next; closeSide();
+  const h=routeToHash(next);
+  if(location.hash.replace(/^#/,"")!==h) location.hash=h;   // pushes a history entry
+  window.scrollTo(0,0); render();
+}
+window.addEventListener("hashchange",()=>{
+  const r=hashToRoute(location.hash);
+  if(sameRoute(r,ROUTE)) return;        // our own go() already rendered this
+  ROUTE=r; closeSide(); window.scrollTo(0,0); render();
+});
+
+function render(){
+  drawNav(); drawTP();
+  const r=ROUTE[0], a=ROUTE[1];
+  let html="";
+  switch(r){
+    case "home": html=vHome(); break;
+    case "events": html=vEvents(); break;
+    case "event": html=vEvent(a); break;
+    case "calendar": html=vCalendar(); break;
+    case "lessons": html=vLessons(); break;
+    case "manage": html=vManage(); break;
+    case "manageevent": html=vManageEvent(a); break;
+    case "newevent": html=vNewEvent(); break;
+    case "report": html=vReport(a); break;
+    case "bottlenecks": html=vBottlenecks(); break;
+    case "teamnote": html=vTeamNote(); break;
+    case "members": html=vMembers(); break;
+    case "about": html=vAbout(); break;
+    case "docs": html=vDocs(); break;
+    case "clubmanage": html=vClubHome(); break;
+    case "cc": html=vStub("Clubs Council"); break;
+    case "bodies": html=vStub("Student Bodies"); break;
+    case "ach": html=vStub("Achievements"); break;
+    case "gallery": html=vStub("Gallery"); break;
+    default: html=vHome();
+  }
+  $("page").innerHTML=html;
+  $("pav").textContent=me().init; $("pav").style.background=me().color;
+  $("pnm").textContent=me().name; $("prl").textContent=me().role+" · "+C(me().club).short;
+  tickRepTimer();
+}
+/* re-render but keep focus+caret in a live text field */
+function renderKeep(el){
+  const id=el.id, p=el.selectionStart;
+  render();
+  const n=id?$(id):null;
+  if(n){ n.focus(); try{ n.setSelectionRange(p,p);}catch(_){} }
+}
+function syncPB(){ const b=$("protobar"); if(b) document.documentElement.style.setProperty("--pb", b.offsetHeight+"px"); }
+window.addEventListener("resize",()=>{ if(window.innerWidth>900) closeSide(); syncPB(); });
+syncPB(); setTimeout(syncPB,300);
+
+if(!location.hash) history.replaceState(null,"","#home");
+ROUTE=hashToRoute(location.hash);
+$("tp").classList.toggle("min",TPMIN);
+$("tpcar").innerHTML = TPMIN?"&#9656;":"&#9662;";
+render();
+</script>
+</body>
+</html>

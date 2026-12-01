@@ -1,0 +1,181 @@
+<script>
+/* ============================================================
+   STATE + HELPERS
+   ============================================================ */
+let ME = "riya";
+let ROUTE = ["home"];
+let CALCURSOR = new Date(2026,11,1);
+let CALFILTER = {club:"all", past:true, up:true, meet:true};
+let CALVIEW = (window.innerWidth<=900) ? "list" : "month";
+let NAVOPEN = {events:true};
+let MANAGE4M = true;
+let MDSEARCH = false;
+let DRAFT = {};
+
+const me = () => PEOPLE[ME];
+const P   = id => PEOPLE[id] || {name:"—",init:"?",color:"#919EAB",role:""};
+const C   = id => CLUBS[id] || {name:"—",short:"—",color:"#919EAB"};
+const ev  = id => EVENTS.find(e=>e.id===id);
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $   = id => document.getElementById(id);
+
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+function d(s){ return new Date(s); }
+function fdate(s){ const x=d(s); return x.getDate()+" "+MON[x.getMonth()]+" "+x.getFullYear(); }
+function fshort(s){ const x=d(s); return x.getDate()+" "+MON[x.getMonth()]+" '"+String(x.getFullYear()).slice(2); }
+function ftime(s){ const x=d(s); let h=x.getHours(),m=x.getMinutes(); const ap=h>=12?"PM":"AM";
+  h=h%12||12; return h+":"+String(m).padStart(2,"0")+" "+ap; }
+function isPast(e){ return d(e.end||e.start) < TODAY; }
+function yearsAgo(s){ const yr=d(s).getFullYear(); const n=2026-yr; return n<=0?"this year":(n===1?"last year":n+" years ago"); }
+
+function canSeeClub(clubId){ return me().club===clubId; }
+function visibleLessons(e){
+  if(!e.lessons) return null;
+  if(e.lessons.visibility==="club" && !canSeeClub(e.club)) return null;
+  return e.lessons;
+}
+function myClubEvents(){ return EVENTS.filter(e=>e.club===me().club); }
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(t._t); t._t=setTimeout(()=>t.classList.remove("on"),2600); }
+
+function openSide(){ $("side").classList.add("open"); $("scrim").classList.add("on"); document.body.classList.add("sideopen"); }
+function closeSide(){ $("side").classList.remove("open"); $("scrim").classList.remove("on"); document.body.classList.remove("sideopen"); }
+
+function go(){ ROUTE=[...arguments]; closeSide(); window.scrollTo(0,0); render(); }
+function modal(html){ $("modalbx").innerHTML=html; $("modal").classList.add("on"); }
+function closeModal(){ $("modal").classList.remove("on"); }
+$("modal") && $("modal").addEventListener("click",e=>{ if(e.target.id==="modal") closeModal(); });
+
+function openPersona(){
+  const ids=["riya","kabir","ishaan","meher","tanvi","dev"];
+  modal(`<h3>Who are you testing as?</h3>
+  <p class="sm mut" style="margin-top:6px">Prototype scaffolding — the real site uses your CAS login. Switching changes what you can see and do.</p>
+  <div style="margin-top:14px">`+ids.map(id=>{const p=PEOPLE[id];return `
+    <div class="row" style="padding:11px 12px;border:1px solid ${id===ME?'rgba(30,195,189,.5)':'var(--line)'};
+      border-radius:10px;margin-bottom:8px;cursor:pointer;background:${id===ME?'var(--teal-soft)':'transparent'}"
+      onclick="setMe('${id}')">
+      <div class="cmt"><div class="av" style="background:${p.color}">${p.init}</div></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;font-size:14px">${esc(p.name)}</div>
+        <div class="xs mut">${esc(p.role)} · ${esc(C(p.club).short)} · ${p.year}</div>
+        ${p.note?`<div class="xs mut" style="margin-top:3px;font-style:italic">${esc(p.note)}</div>`:""}
+      </div>
+    </div>`}).join("")+`</div>
+  <button class="btn grey" style="width:100%" onclick="closeModal()">Close</button>`);
+}
+function setMe(id){ ME=id; closeModal(); toast("Now viewing as "+PEOPLE[id].name); render(); }
+
+/* ---------------- tester task panel ---------------- */
+const TASKS = [
+  {id:1,t:"Find what broke at last year's <b>Insert Token</b> and what the team said to do differently.",target:"10 min",jump:()=>go("lessons")},
+  {id:2,t:"Declare a <b>recurring event</b> — turn on the Recurring switch, pick the previous edition, read the read-back.",target:"—",jump:()=>go("newevent")},
+  {id:3,t:"Fill in the <b>lessons section</b> for a past event.",target:"10 min",jump:()=>go("report","req26")},
+  {id:4,t:"Set up a <b>junior-led event</b> with a shadow and a supervising senior.",target:"—",jump:()=>go("newevent")},
+  {id:5,t:"As a senior, <b>comment on a junior's bottleneck</b>.",target:"—",jump:()=>{ if(ME!=="kabir"&&ME!=="riya"){setMe("kabir");} go("manageevent","coop27"); }},
+];
+let TSTATE = TASKS.map(t=>({id:t.id,running:false,ms:0,done:false,t0:0}));
+let TPMIN = true;
+
+function toggleTP(){ TPMIN=!TPMIN; $("tp").classList.toggle("min",TPMIN);
+  $("tpcar").innerHTML = TPMIN?"&#9656;":"&#9662;"; }
+function tstart(i){ const s=TSTATE[i];
+  TSTATE.forEach((x,j)=>{ if(j!==i&&x.running){x.ms+=Date.now()-x.t0;x.running=false;} });
+  if(s.running){ s.ms+=Date.now()-s.t0; s.running=false; }
+  else { s.t0=Date.now(); s.running=true; }
+  drawTP(); }
+function tdone(i){ const s=TSTATE[i]; if(s.running){s.ms+=Date.now()-s.t0;s.running=false;}
+  s.done=!s.done; drawTP(); }
+function fms(ms){ const sec=Math.floor(ms/1000); return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); }
+function drawTP(){
+  $("tpbody").innerHTML = TASKS.map((t,i)=>{ const s=TSTATE[i];
+    const live = s.ms + (s.running?Date.now()-s.t0:0);
+    return `<div class="tk ${s.done?'done':''}">
+      <div class="n">${s.done?"&#10003;":t.id}</div>
+      <div class="tx">${t.t}
+        <div class="row" style="gap:6px;margin-top:6px">
+          <span class="tm">${fms(live)}</span>
+          ${t.target!=="—"?`<span class="xs mut">target ${t.target}</span>`:""}
+          <span style="flex:1"></span>
+          <button onclick="tstart(${i})">${s.running?"&#10073;&#10073;":"&#9654;"}</button>
+          <button onclick="tdone(${i})">${s.done?"undo":"done"}</button>
+          <button class="go" onclick="TASKS[${i}].jump()">go</button>
+        </div>
+      </div>
+    </div>`;}).join("");
+  $("tpdone").textContent = TSTATE.filter(s=>s.done).length+"/5";
+}
+setInterval(()=>{ if(TSTATE.some(s=>s.running)) drawTP(); },1000);
+
+
+/* ---- monochrome line icons (stroke = currentColor) ---- */
+const SVG = {
+ home:'<path d="M3 10.5 12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+ trophy:'<path d="M6 4h12v4a6 6 0 0 1-12 0z"/><path d="M6 6H3v2a3 3 0 0 0 3 3M18 6h3v2a3 3 0 0 1-3 3"/><path d="M9 20h6M12 14v6"/>',
+ users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M17 6a3 3 0 0 1 0 6M18 20c0-2.5-1-4-2.5-4.6"/>',
+ ticket:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M8 6v12M16 6v12"/>',
+ cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+ book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20v6H6.5A2.5 2.5 0 0 1 4 19.5z"/>',
+ medal:'<circle cx="12" cy="15" r="5"/><path d="M8.5 11 6 2h12l-2.5 9"/>',
+ image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/>',
+ target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',
+ check:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="m8 12 3 3 5-6"/>',
+ alert:'<path d="M12 3.5 22 20H2z"/><path d="M12 10v4M12 17.3v.2"/>',
+ lock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.2"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.2M3.5 12h.2M3.5 18h.2"/>',
+ doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+ filter:'<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',
+ down:'<path d="M12 3v12M7 11l5 5 5-5M4 20h16"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
+};
+function ic(n){ return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" '+
+  'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(SVG[n]||"")+'</svg>'; }
+
+/* ---------------- nav ---------------- */
+function navItem(ic_,label,route,opts){
+  opts=opts||{};
+  const on = ROUTE[0]===route;
+  return `<div class="nav ${on?'on':''} ${opts.sub?'sub':''}" onclick="go('${route}')">
+    <span class="ic">${ic_}</span><span>${label}</span>
+    ${opts.badge?`<span class="cnt">${opts.badge}</span>`:""}</div>`;
+}
+function navParent(ic_,label,key,open){
+  return `<div class="nav" onclick="NAVOPEN['${key}']=!NAVOPEN['${key}'];drawNav()">
+    <span class="ic">${ic_}</span><span>${label}</span>
+    <span class="cv">${open?"&#9652;":"&#9662;"}</span></div>`;
+}
+function openBottleneckCount(){
+  return EVENTS.filter(e=>e.club===me().club)
+    .reduce((n,e)=>n+(e.bottlenecks||[]).filter(b=>b.open).length,0);
+}
+function drawNav(){
+  const ob = openBottleneckCount();
+  const evOpen = NAVOPEN.events;
+  $("navbox").innerHTML =
+    /* ---- general: identical for coordinators and everyone else, as on the real site ---- */
+    navItem(ic("home"),"Home","home")+
+    navItem(ic("trophy"),"Clubs Council","cc")+
+    navItem(ic("users"),"Student Bodies","bodies")+
+    navParent(ic("ticket"),"Events","events",evOpen)+
+    (evOpen ? navItem(ic("list"),"List Of Events","events",{sub:true})+
+              navItem(ic("cal"),"Calendar","calendar",{sub:true}) : "")+
+    navItem(ic("medal"),"Achievements","ach")+
+    navItem(ic("image"),"Gallery","gallery")+
+    navItem(ic("doc"),"Important Docs","docs")+
+
+    /* ---- everything club-specific lives here ---- */
+    `<div class="navgrp">MANAGE &middot; ${esc(C(me().club).short)}</div>`+
+    navItem(ic("target"),"Club/Student Body","clubmanage")+
+    navItem(ic("check"),"Events List/Status","manage")+
+    navItem(ic("book"),"Lessons","lessons")+
+    navItem(ic("alert"),"Bottlenecks","bottlenecks",{badge:ob||0})+
+    navItem(ic("lock"),"How to work well","teamnote")+
+    navItem(ic("users"),"Members","members")+
+
+    `<div class="navgrp">PROTOTYPE</div>`+
+    navItem(ic("info"),"About this prototype","about");
+}
+</script>

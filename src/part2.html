@@ -1,0 +1,459 @@
+<div id="protobar">
+  <span><b>PROTOTYPE</b><span class="long"> — a mock of proposed Clubs Council features. Not the real site. Sample data, fictional people.</span><span class="short"> — a mock of proposed features. Not the real CC site.</span></span>
+  <span class="sp"></span>
+  <button onclick="go('about')">What is this?</button>
+</div>
+
+<div id="shell">
+  <div id="scrim" onclick="closeSide()"></div>
+  <aside id="side">
+    <div class="brand" onclick="go('home')">
+      <div>
+        <div class="wm">L&#x25CF;FE</div>
+        <div class="sub">IIIT HYDERABAD</div>
+      </div>
+    </div>
+    <div id="navbox"></div>
+  </aside>
+
+  <div id="main">
+    <div id="top">
+      <button id="burger" onclick="openSide()">&#9776;</button>
+      <span class="sp"></span>
+      <div class="persona" onclick="openPersona()">
+        <div class="av" id="pav">RM</div>
+        <div class="hide-m">
+          <div class="nm" id="pnm">Riya Menon</div>
+          <div class="rl" id="prl">Coordinator · Gaming Club</div>
+        </div>
+        <span class="cv">&#9660;</span>
+      </div>
+    </div>
+    <div id="page"></div>
+  </div>
+</div>
+
+<div id="tp">
+  <div class="h" onclick="toggleTP()">
+    <span>Tester tasks</span><span class="sp"></span>
+    <span class="xs mut" id="tpdone">0/5</span><span id="tpcar">&#9662;</span>
+  </div>
+  <div class="b" id="tpbody"></div>
+</div>
+<button id="tpbtn" class="btn sm" onclick="toggleTP()">&#9201; Tasks</button>
+
+<div class="modal" id="modal"><div class="bx" id="modalbx"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   SAMPLE DATA — fictional people, real clubs/events.
+   ============================================================ */
+const TODAY = new Date(2026,11,1); // 1 Dec 2026
+
+const CLUBS = {
+  gaming:{id:"gaming",name:"The Gaming Club",short:"TGC",code:"GAME",color:"#7B4BC9",tag:"For Gamers By IIITians"},
+  asec:{id:"asec",name:"Amateur Sports Enthusiasts Club",short:"ASEC",code:"ASEC",color:"#2E7D5B",tag:"Play, every evening"},
+  art:{id:"art",name:"Art Society",short:"Art Society",code:"ARTS",color:"#B5562E",tag:"Make something with your hands"},
+  music:{id:"music",name:"Music Club",short:"Music Club",code:"MUSC",color:"#2A4FA8",tag:"The campus sounds better loud"},
+};
+
+const PEOPLE = {
+  riya:{id:"riya",name:"Riya Menon",init:"RM",role:"Coordinator",club:"gaming",year:"UG3",
+    note:"First-time coordinator. Took over Gaming Club in April after a two-hour handover.",color:"#1EC3BD"},
+  kabir:{id:"kabir",name:"Kabir Rao",init:"KR",role:"Advisor (ex-Coordinator)",club:"gaming",year:"UG4+",
+    note:"Ran Gaming Club last year. Still around, rarely asked anything.",color:"#FFC107"},
+  ishaan:{id:"ishaan",name:"Ishaan Verma",init:"IV",role:"Member · Shadow",club:"gaming",year:"UG2",
+    note:"Wants to coordinate next year. Shadowing venue and approvals.",color:"#9E9EFF"},
+  meher:{id:"meher",name:"Meher Kulkarni",init:"MK",role:"Coordinator",club:"asec",year:"UG3",color:"#54D62C"},
+  tanvi:{id:"tanvi",name:"Tanvi Sheth",init:"TS",role:"Coordinator",club:"art",year:"UG3",color:"#FF4842"},
+  dev:{id:"dev",name:"Dev Anand Rao",init:"DR",role:"Coordinator",club:"music",year:"UG3",color:"#1890FF"},
+  nikhil:{id:"nikhil",name:"Nikhil Barve",init:"NB",role:"Co-coordinator",club:"gaming",year:"UG3",color:"#54D62C"},
+  sanya:{id:"sanya",name:"Sanya Iyer",init:"SI",role:"Advisor (ex-Coordinator)",club:"art",year:"UG4+",color:"#FFC107"},
+  farhan:{id:"farhan",name:"Farhan Qureshi",init:"FQ",role:"Member · Shadow",club:"asec",year:"UG2",color:"#9E9EFF"},
+  aarav:{id:"aarav",name:"Aarav Dutta",init:"AD",role:"Advisor (ex-Coordinator)",club:"music",year:"UG4+",color:"#FFC107"},
+  priya:{id:"priya",name:"Priya Nambiar",init:"PN",role:"Member · Shadow",club:"art",year:"UG2",color:"#9E9EFF"},
+};
+
+const TAGS = ["venue","weather","equipment","footfall","people","approvals"];
+
+/* visibility: "club" = coordinators + members of that club only; "public" = anyone */
+let EVENTS = [
+ {
+  id:"it25", club:"gaming", code:"GAME2526041", name:"Insert Token '25",
+  start:"2025-09-12T18:00", end:"2025-09-12T23:00", venue:"Himalaya 105", alt:"SH-1",
+  equipment:"Projectors, AC's, extension boards", budget:14000, spent:12400,
+  expected:300, actual:87, status:"completed", series:"Insert Token",
+  poc:"kabir", shadow:null, handover:false, repeatOf:"it24",
+  declDifferently:"Keep the six-week runway we had last year, and file the budget with the declaration instead of after it.",
+  held:{verdict:"No", note:"We said we would keep the six-week runway and we started three weeks out. The budget part was fine this time \u2014 the runway was the whole problem.", by:"kabir"},
+  desc:"The club's annual retro + console tournament night. Four consoles, three brackets, pizza at the end.",
+  report:{summary:"Ran on schedule but badly under-attended. Three brackets collapsed into two for lack of entrants.",
+    photos:"drive.iiit.ac.in/tgc/insert-token-25", prizes:"Vouchers, ₹4,000 total"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2025-09-15", minutes:7, visibility:"public",
+    worked:[
+      "Running two brackets side by side instead of three kept the night moving — nobody waited more than fifteen minutes between matches.",
+      "Borrowing the projector through the club's own CC equipment request worked; it was in the room an hour before we needed it."
+    ],
+    broke:[
+      {tag:"people", text:"We started planning three weeks out. The year before we started six weeks out. Everything downstream got squeezed."},
+      {tag:"footfall", text:"87 people came against 300 expected. Marketing had four days — posters went up the morning of the event and the WhatsApp blast was the same evening."},
+      {tag:"equipment", text:"Two of the four consoles came from members' own rooms. One arrived with a single controller, so that station ran 1v1 only all night."},
+      {tag:"venue", text:"Himalaya 105 was already taken when we asked. We ran in the smaller hall, which also made the turnout look worse than it was."}
+    ],
+    different:"Lock the date and the hall before the semester starts — Himalaya 105 opens for booking 30 days out, not 15. Start marketing two weeks ahead, not four days. Count the controllers, not the consoles.",
+    call:[
+      {role:"Venue desk, Student Life Office", why:"books Himalaya 105; opens 30 days ahead, first come"},
+      {role:"Gaming room caretaker (OBH basement)", why:"has the spare controllers and the extension boards"},
+      {role:"CC equipment coordinator", why:"projector and AC requests, needs 5 working days"}
+    ]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"it24", club:"gaming", code:"GAME2425038", name:"Insert Token '24",
+  start:"2024-09-28T18:00", end:"2024-09-28T23:30", venue:"Himalaya 105", alt:"Himalaya 103",
+  equipment:"Projectors, AC's", budget:16000, spent:15600, expected:280, actual:265,
+  status:"completed", series:"Insert Token", poc:"kabir", shadow:null, handover:false,
+  desc:"Annual retro + console tournament night.",
+  report:{summary:"Full hall, three brackets ran to completion, finished 30 minutes late.",photos:"drive.iiit.ac.in/tgc/it24",prizes:"Merch + vouchers"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2026-04-02", minutes:5, visibility:"public", backfilled:true,
+    worked:["Six weeks of lead time. The hall was booked before anyone argued about the format.",
+      "A two-week poster run plus two WhatsApp reminders filled the room."],
+    broke:[{tag:"approvals",text:"Budget went to the Student Life Office late and the advance only cleared two days before. We paid for pizza out of pocket and claimed it back."}],
+    different:"Nothing major — keep the six-week runway. File the budget with the declaration, not after.",
+    call:[{role:"Venue desk, Student Life Office",why:"Himalaya 105 booking"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"gj26", club:"gaming", code:"GAME2627012", name:"GameJam — Infinium '26",
+  start:"2026-10-02T12:00", end:"2026-10-06T16:00", venue:"Himalaya 105 + online", alt:"Online only",
+  equipment:"Projectors, AC's, WiFi APs", budget:45000, spent:43200, expected:400, actual:512,
+  status:"completed", series:"GameJam", poc:"riya", shadow:"ishaan", handover:false,
+  desc:"The club's flagship jam, run inside the Infinium tech fest. Moved this year from a 24-hour format to 100 hours.",
+  report:{summary:"512 sign-ups, 100 teams registered, 60 submissions at the deadline. Judging ran two days after.",
+    photos:"drive.iiit.ac.in/tgc/gamejam26",prizes:"₹25,000 pool across three tracks"},
+  lessons:{
+    filledBy:"riya", filledOn:"2026-10-08", minutes:9, visibility:"public",
+    worked:[
+      "Going from 24 hours to 100 hours was the right call — submissions went from 18 last year to 60, and people slept.",
+      "Running sign-ups through one form with a team field meant we knew team sizes before day one.",
+      "Ishaan shadowed the venue booking and did the AC/projector request himself the second time."
+    ],
+    broke:[
+      {tag:"footfall",text:"512 sign-ups, 100 teams, 60 submissions. We planned judging for 100 teams and had to rebuild the judging sheet on the last night."},
+      {tag:"people",text:"Three judges confirmed over WhatsApp and one never replied again. We found the third judge on the morning of judging."},
+      {tag:"equipment",text:"The hall's WiFi fell over on the first evening with ~90 laptops. We ran the submission portal off a hotspot for two hours."}
+    ],
+    different:"Plan judging for the submission count, not the sign-up count — assume 10–15% of sign-ups submit. Get judges to confirm in writing on the CC declaration, not on WhatsApp. Tell the network team the laptop count a week ahead.",
+    call:[
+      {role:"Infinium core team lead",why:"slot inside the fest schedule, shared budget line"},
+      {role:"Campus network team (via CC)",why:"extra access points for the hall, needs a week"},
+      {role:"CC finance coordinator",why:"prize money disbursal after the report is filed"}
+    ]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"ps26", club:"gaming", code:"GAME2627006", name:"PlayStation Night",
+  start:"2026-08-22T20:00", end:"2026-08-23T01:00", venue:"Gaming Room, OBH", alt:"SH-3",
+  equipment:"None requested", budget:3000, spent:2800, expected:60, actual:44,
+  status:"completed", series:"PlayStation Night", poc:"nikhil", shadow:"ishaan", handover:false,
+  repeatOf:"ps25",
+  declDifferently:"Put the night mid-week only if nothing else is on, and tell people the format a week ahead instead of the day before.",
+  held:{verdict:"Yes", note:"Telling people the format a week ahead worked \u2014 nobody turned up expecting a tournament. Turnout was still low, but for the mid-week reason, not confusion.", by:"nikhil"},
+  desc:"Casual couch-play night in the gaming room.",
+  report:{summary:"Ran fine once we sorted the game. Lower turnout than expected, mid-week.",photos:"drive.iiit.ac.in/tgc/ps26",prizes:"None"},
+  lessons:{
+    filledBy:"nikhil", filledOn:"2026-08-23", minutes:4, visibility:"public",
+    worked:["The gaming room needs no booking and no budget. Good fallback format when a bigger event falls through."],
+    broke:[{tag:"equipment",text:"The game the whole night was advertised around was not installed on any of the four consoles. We spent the first 50 minutes downloading it while people stood around."}],
+    different:"Check the game is installed, on every console, the day before. Not the format — the actual disc or download.",
+    call:[{role:"Gaming room caretaker (OBH basement)",why:"console access and the account the games sit on"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"coop26", club:"gaming", code:"GAME2526069", name:"Co-Opium @ Felicity '26",
+  start:"2026-02-14T15:00", end:"2026-02-14T22:00", venue:"Himalaya 105", alt:"Amphitheatre",
+  equipment:"Projectors, AC's, sound", budget:22000, spent:21000, expected:250, actual:230,
+  status:"completed", series:"Co-Opium", poc:"kabir", shadow:null, handover:false,
+  desc:"The club's co-op gaming slot inside Felicity.",
+  report:{summary:"Solid Felicity slot. Ran against the main stage for an hour and lost people.",photos:"drive.iiit.ac.in/tgc/coop26",prizes:"Felicity merch"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2026-02-17", minutes:6, visibility:"public",
+    worked:["Felicity gives you footfall for free. We did almost no separate marketing and the room filled."],
+    broke:[
+      {tag:"venue",text:"Our slot overlapped the main-stage headline act for an hour. Half the room left and came back."},
+      {tag:"approvals",text:"Felicity's own budget process runs separately from the CC one. We filed twice and nearly missed the second deadline."}
+    ],
+    different:"Get the Felicity schedule before fixing our slot and avoid the main-stage hours. Ask the Felicity finance lead which budget line we're on before filing anything.",
+    call:[{role:"Felicity core — events scheduling",why:"slot allotment, published ~3 weeks before the fest"},
+      {role:"Felicity finance lead",why:"which budget goes to CC and which goes to the fest"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"gd101", club:"gaming", code:"GAME2627010", name:"Gamedev101 Workshop",
+  start:"2026-09-27T16:00", end:"2026-09-27T19:00", venue:"H-205", alt:"H-105",
+  equipment:"Projectors", budget:2000, spent:1800, expected:70, actual:58,
+  status:"completed", series:"Gamedev101", poc:"ishaan", shadow:null, handover:true,
+  supervisor:"riya", juniorsLed:["ishaan"], signedOff:true, signedOffOn:"2026-09-30",
+  signOffNote:"Ishaan filed the declaration, built the budget and chased the room himself. I answered two questions the whole time. He's steady.",
+  desc:"Intro to Godot for first-years. Run as a handover event — juniors led, Riya supervised.",
+  report:{summary:"Ishaan ran this end to end. First handover event the club has filed.",photos:"drive.iiit.ac.in/tgc/gd101",prizes:"None"},
+  lessons:{
+    filledBy:"ishaan", filledOn:"2026-09-28", minutes:6, visibility:"public",
+    worked:["Doing the declaration myself was the useful part. I'd watched it done twice and still got the venue dates wrong the first time."],
+    broke:[{tag:"approvals",text:"I filed 9 days ahead. The venue desk wants the room request earlier than that and I had to take H-205 instead of H-105."}],
+    different:"File the declaration a month out like the form says, not a week out because the event looks small.",
+    call:[{role:"Venue desk, Student Life Office",why:"classroom bookings, earlier than you think"}],
+    shadowLine:{by:"ishaan",text:"Shadowed: declaration, budget, venue. The budget sheet was the part nobody had ever shown me — I'd only ever seen the final number."}
+  },
+  bottlenecks:[]
+ },
+
+ {
+  id:"req26", club:"gaming", code:"GAME2627017", name:"Requiem",
+  start:"2026-10-29T19:00", end:"2026-10-29T23:30", venue:"H-105", alt:"Gaming Room, OBH",
+  equipment:"Projectors, speakers, AC's", budget:6000, spent:5400, expected:120, actual:null,
+  status:"completed", series:"Requiem", poc:"riya", shadow:"ishaan",
+  shadowTasks:["venue","eventday"], handover:false,
+  desc:"Horror-game night in a blacked-out lecture hall. Lights off, one screen, shared controller.",
+  report:null, lessons:null, bottlenecks:[]
+ },
+
+ {
+  id:"ps25", club:"gaming", code:"GAME2526055", name:"PlayStation Night (Feb '26)",
+  start:"2026-02-26T20:00", end:"2026-02-27T00:30", venue:"Gaming Room, OBH", alt:"SH-3",
+  equipment:"None requested", budget:2500, spent:2400, expected:60, actual:31,
+  status:"completed", series:"PlayStation Night", poc:"kabir", shadow:null, handover:false,
+  desc:"Couch-play night in the gaming room, first running of the format.",
+  report:{summary:"Low turnout. People turned up expecting a tournament and left when it was casual.",photos:"drive.iiit.ac.in/tgc/ps25",prizes:"None"},
+  lessons:{
+    filledBy:"kabir", filledOn:"2026-02-28", minutes:4, visibility:"public",
+    worked:["The gaming room needs no booking and no budget, so a low-turnout night costs nothing."],
+    broke:[{tag:"footfall",text:"We announced it the day before and did not say it was casual. Half the people who came were expecting a bracket and left."}],
+    different:"Say the format a week ahead, in the announcement, not on the day. Avoid mid-week if anything else is on.",
+    call:[{role:"Gaming room caretaker (OBH basement)",why:"console access and the account the games sit on"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"rew25", club:"asec", code:"ASEC2526031", name:"Rewind '25",
+  start:"2026-02-07T06:30", end:"2026-02-07T11:00", venue:"Main Ground", alt:"Basketball court",
+  equipment:"Sound system, mats", budget:8500, spent:8300, expected:140, actual:148,
+  status:"completed", series:"Rewind", poc:"meher", shadow:null, handover:false,
+  desc:"ASEC's morning throwback-sports meet.",
+  report:{summary:"Ran well. Same format as always.",photos:"drive.iiit.ac.in/asec/rewind25",prizes:"Medals"},
+  lessons:{
+    filledBy:"meher", filledOn:"2026-02-08", minutes:3, visibility:"public",
+    worked:["Nothing changed from the semester before, and that is why it worked."],
+    broke:[{tag:"people",text:"The two of us who knew the rotation order ran the whole morning between us. Nobody else could have taken over."}],
+    different:"Write the rotation order down somewhere other than our heads.",
+    call:[{role:"Grounds caretaker",why:"gate opens at 6:00 only if you ask the night before"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"rew26", club:"asec", code:"ASEC2627009", name:"Rewind '26",
+  start:"2026-09-19T06:30", end:"2026-09-19T11:00", venue:"Main Ground", alt:"Basketball court",
+  equipment:"Sound system, mats", budget:9000, spent:8700, expected:150, actual:162,
+  status:"completed", series:"Rewind", poc:"meher", shadow:"farhan", handover:false,
+  repeatOf:"rew25",
+  declDifferently:"Write the rotation order into the declaration this time so it is not stuck in two people's heads.",
+  held:{verdict:"Partly", note:"We wrote the order into the declaration, but only Farhan and I read it on the day. It is written down now, which is more than last time.", by:"meher"},
+  desc:"ASEC's recurring morning throwback-sports meet. Runs every semester.",
+  report:{summary:"Smooth. Fourth running of the same format.",photos:"drive.iiit.ac.in/asec/rewind26",prizes:"Medals"},
+  lessons:{
+    filledBy:"meher", filledOn:"2026-09-20", minutes:3, visibility:"public",
+    worked:["Rewind works because nothing changes. Same ground, same six games, same 6:30 start. The whole plan is a copy of last semester's declaration.",
+      "Booking the ground for 6:30 means no clash with anything else on campus."],
+    broke:[{tag:"people",text:"Only two of us knew the game rotation order, so the whole morning routed through two people."}],
+    different:"Write the rotation order into the declaration so anyone can run the morning. Keep everything else exactly as it is.",
+    call:[{role:"Grounds caretaker",why:"gate opens at 6:00 only if you ask the night before"}],
+    teamNoteRef:true
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"pick26", club:"asec", code:"ASEC2627016", name:"Pickleball Open",
+  start:"2026-11-07T16:00", end:"2026-11-07T20:00", venue:"Tennis courts", alt:"Basketball court",
+  equipment:"Nets, scoreboards", budget:11000, spent:12900, expected:80, actual:96,
+  status:"completed", series:"Pickleball Open", poc:"meher", shadow:"farhan", handover:false,
+  desc:"First pickleball event on campus. New format, new equipment, new rules.",
+  report:{summary:"Went well on the day. Everything before the day was improvised.",photos:"drive.iiit.ac.in/asec/pickleball26",prizes:"₹3,000"},
+  lessons:{
+    filledBy:"farhan", filledOn:"2026-11-09", minutes:8, visibility:"public",
+    worked:["The test run four days before saved us. We found out the court lines were wrong for pickleball and taped them in advance.",
+      "Writing a one-page rules sheet and pinning it at the court stopped every argument before it started."],
+    broke:[
+      {tag:"people",text:"Nobody on campus umpires pickleball. We asked two tennis players on the morning and they learned the scoring from the rules sheet during the first match."},
+      {tag:"equipment",text:"We bought four paddles assuming people had their own. They did not. Half the matches ran on two paddles passed between players."},
+      {tag:"approvals",text:"We went ₹1,900 over because the paddles weren't in the declared budget. CC asked about it in the report."}
+    ],
+    different:"For any new sport: write the rules sheet first, do one test run, and find the umpire before the poster goes up. Assume nobody owns the equipment.",
+    call:[{role:"Sports office equipment desk",why:"nets and scoreboards; paddles are not stocked"},
+      {role:"ASEC alum group (WhatsApp)",why:"two of them umpire club-level and will come if asked a week out"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"clay26", club:"art", code:"ARTS2627007", name:"Clay Magnet",
+  start:"2026-08-30T15:00", end:"2026-08-30T19:00", venue:"Art Room + corridor", alt:"SH-2",
+  equipment:"Tables, tarpaulin", budget:8000, spent:13500, expected:70, actual:198,
+  status:"completed", series:"Clay Magnet", poc:"tanvi", shadow:"priya", handover:false,
+  desc:"Drop-in clay workshop. Open to everyone, no registration.",
+  report:{summary:"Three times the expected turnout. Ran out of clay in the first hour.",photos:"drive.iiit.ac.in/arts/clay26",prizes:"None"},
+  lessons:{
+    filledBy:"tanvi", filledOn:"2026-09-01", minutes:7, visibility:"public",
+    worked:["No registration meant no barrier — that's why 200 people came. Keep that.",
+      "Putting tarpaulin down before anyone arrived saved us an argument with housekeeping."],
+    broke:[
+      {tag:"footfall",text:"We planned for 60–70 and 198 came. Open workshops with no registration cannot be sized from last year's number."},
+      {tag:"equipment",text:"We ran out of clay 50 minutes in. I left the event and went to the market to buy more with my own money. The event ran without a coordinator for an hour."},
+      {tag:"approvals",text:"The extra clay was ₹5,500 over the declared budget and took six weeks to reimburse."}
+    ],
+    different:"For a no-registration workshop, budget for double the expected number and keep the receipts. Never let the only coordinator be the one who goes to buy supplies — send a member with cash and a list.",
+    call:[{role:"Art Society store contact (Begumpet pottery supply)",why:"delivers same day if ordered before 11am"},
+      {role:"CC finance coordinator",why:"pre-approval for a contingency line so you're not paying out of pocket"}]
+  },
+  bottlenecks:[]
+ },
+ {
+  id:"unp26", club:"music", code:"MUSC2627005", name:"Unplugged",
+  start:"2026-07-25T18:30", end:"2026-07-25T22:00", venue:"Amphitheatre", alt:"Himalaya 103",
+  equipment:"Sound system, mics, lights", budget:18000, spent:17200, expected:200, actual:110,
+  status:"completed", series:"Unplugged", poc:"dev", shadow:null, handover:false,
+  desc:"Open-air acoustic night at the amphitheatre.",
+  report:{summary:"Rain from 19:10. We moved indoors at 20:05 and lost most of the audience in between.",photos:"drive.iiit.ac.in/music/unplugged26",prizes:"None"},
+  lessons:{
+    filledBy:"dev", filledOn:"2026-07-27", minutes:6, visibility:"public",
+    worked:["We had Himalaya 103 listed as the alternate on the declaration, so the room was ours to take. That part worked."],
+    broke:[
+      {tag:"weather",text:"It rained. Forecast had said it would. We had no rule for when to call it, so five of us argued for 55 minutes while the equipment sat under a tarp."},
+      {tag:"equipment",text:"Moving a full sound setup indoors mid-event takes 40 minutes with six people. Nobody had ever timed it."}
+    ],
+    different:"Agree the call before the event: one named person decides, and the cutoff is a time, not a feeling. Ours is now 'if it's raining at T-60, we're indoors'. Do a dry run of the indoor setup once.",
+    call:[{role:"Sound vendor (the one CC uses for Felicity)",why:"will send two extra hands for an indoor move if told the same day"},
+      {role:"Amphitheatre caretaker",why:"tarpaulin and the covered store room next to the stage"}]
+  },
+  bottlenecks:[]
+ },
+
+ /* ---------- UPCOMING / PLANNING ---------- */
+ {
+  id:"coop27", club:"gaming", code:"GAME2627031", name:"Co-Opium @ Felicity '27",
+  start:"2027-02-13T15:00", end:"2027-02-13T22:00", venue:"Himalaya 105", alt:"Amphitheatre",
+  equipment:"Projectors, AC's, sound", budget:24000, spent:null, expected:260, actual:null,
+  status:"approved", series:"Co-Opium", poc:"riya", shadow:"ishaan",
+  shadowTasks:["venue","approvals"], handover:false, repeatOf:"coop26",
+  declDifferently:"Get the Felicity schedule before we fix our slot, and ask the Felicity finance lead in writing which budget line we are on before filing anything.",
+  desc:"The club's co-op gaming slot inside Felicity '27.",
+  report:null, lessons:null,
+  bottlenecks:[
+    {id:"b1", by:"ishaan", on:"2026-11-26T21:40", tag:"venue", open:true,
+     text:"Himalaya 105 shows as blocked for 13 Feb on the venue sheet — Felicity main stage has it. Our alternate (Amphitheatre) seats 120 and we've declared 260. Do I move the date or fight for the hall? I don't know who decides this.",
+     comments:[]},
+    {id:"b2", by:"riya", on:"2026-11-20T18:05", tag:"approvals", open:false,
+     text:"Felicity finance says our ₹24,000 might come off the fest budget, not ours. Nobody can tell me which.",
+     comments:[{by:"kabir",on:"2026-11-21T09:30",text:"This happened to us in '26 too — it's in the Co-Opium '26 lessons. Ask the Felicity finance lead directly, in writing, before you file anything. Last year we filed twice. If it's on the fest line, CC still wants it declared but won't allocate against it."}]}
+  ]
+ },
+ {
+  id:"rew27", club:"asec", code:"ASEC2627028", name:"Rewind '27",
+  start:"2027-02-06T06:30", end:"2027-02-06T11:00", venue:"Main Ground", alt:"Basketball court",
+  equipment:"Sound system, mats", budget:9500, spent:null, expected:160, actual:null,
+  status:"approved", series:"Rewind", poc:"meher", shadow:"farhan",
+  shadowTasks:["venue","eventday"], handover:false, repeatOf:"rew26",
+  declDifferently:"Write the game rotation order into the declaration so the morning does not route through two people.",
+  desc:"ASEC's recurring morning throwback-sports meet.",
+  report:null, lessons:null, bottlenecks:[]
+ },
+ {
+  id:"sketch26", club:"art", code:"ARTS2627021", name:"Sketch Night",
+  start:"2026-12-12T18:00", end:"2026-12-12T21:00", venue:"Art Room", alt:"SH-2",
+  equipment:"Tables", budget:3500, spent:null, expected:50, actual:null,
+  status:"pending", series:"Sketch Night", poc:"tanvi", shadow:"priya",
+  shadowTasks:["budget","eventday"], handover:false,
+  desc:"Quiet drawing session, bring your own pad.",
+  report:null, lessons:null,
+  bottlenecks:[{id:"b3", by:"priya", on:"2026-11-29T14:20", tag:"footfall", open:true,
+    text:"Clay Magnet got 198 people when we expected 70. Sketch Night is also no-registration. Do I declare 50 or 150? If I declare 150 the budget looks huge.",
+    comments:[]}]
+ },
+ {
+  id:"unp27", club:"music", code:"MUSC2627024", name:"Unplugged '27",
+  start:"2027-02-15T18:30", end:"2027-02-15T22:00", venue:"Amphitheatre", alt:"Himalaya 103",
+  equipment:"Sound system, mics, lights", budget:19000, spent:null, expected:220, actual:null,
+  status:"approved", series:"Unplugged", poc:"dev", shadow:"priya",
+  shadowTasks:["venue","budget","eventday"], handover:false, repeatOf:"unp26",
+  declDifferently:"One named person makes the rain call, and the cutoff is a time: if it is raining at T-60 we are indoors. Dry run of the indoor setup beforehand.",
+  desc:"Open-air acoustic night, Felicity edition.",
+  report:null, lessons:null, bottlenecks:[]
+ }
+];
+
+/* club-only team notes (people management handover) */
+let TEAMNOTES = {
+  gaming:{updated:"2026-10-09", by:"riya", text:
+`How to work well with each person in TGC. Written for whoever coordinates next.
+
+Nikhil \u2014 at his best building and fixing things. Give him the technical half of an event and he will do it well. He likes a single clear ask rather than a list, so pair him with someone who holds the logistics and deadlines.
+
+Aarushi (UG2) \u2014 our design person, and currently the only one. Works best with two weeks' notice and a clear brief. She is not on the club WhatsApp, so reach her by direct message.
+
+Ishaan (UG2) \u2014 asks good, specific questions, but one to one rather than in a group. A short message after a meeting gets more out of him than asking in the thread.
+
+For the Student Life Office, ASEC's coordinators file something most weeks and know the process well. Asking them first saves a trip.
+
+The gaming room caretaker answers a phone call, not a message.
+
+Keep the Infinium core team's scheduling thread separate from ours \u2014 one combined thread in September got long and hard to follow for everyone.`},
+  asec:{updated:"2026-11-10", by:"meher", text:
+`How to work well with each person in ASEC.
+
+Farhan \u2014 excellent on the day itself: calm, good with people, happy to improvise. Earlier stages suit him less, so give him event-day ownership and keep the week-before tasks with someone who likes planning ahead.
+
+The grounds caretaker opens the gate at 6:00 if asked in person the evening before.
+
+Two alums umpire at club level and are glad to come if asked about a week ahead.`},
+  art:{updated:"2026-09-02", by:"tanvi", text:
+`How to work well with each person in Art Society.
+
+Priya (UG2) \u2014 steady with a room full of people and good at keeping a session moving on her own. Worth giving her the floor while someone else handles supplies.
+
+The pottery supplier in Begumpet delivers same-day if the order is in before 11am.
+
+A standing rule rather than a person: the only coordinator present should never be the one who leaves to buy supplies. Send a member with cash and a list.`},
+  music:{updated:"2026-07-28", by:"dev", text:
+`How to work well with each person in Music Club.
+
+Aarav \u2014 our previous coordinator, still happy to be asked and usually answers within the hour. Worth asking early rather than once something has gone wrong.
+
+The sound vendor prefers a phone call to a message, and will send two extra hands for an indoor move if told the same day.
+
+For open-air events: one named person makes the rain call, agreed before the day. Leaving it to the group cost us an hour this year.`}
+};
+
+/* club-only internal meetings */
+let MEETINGS = [
+  {id:"m1",club:"gaming",date:"2026-12-02T21:00",title:"Weekly team meet",place:"Gaming Room"},
+  {id:"m2",club:"gaming",date:"2026-12-09T21:00",title:"Weekly team meet",place:"Gaming Room"},
+  {id:"m3",club:"gaming",date:"2026-12-16T21:00",title:"Felicity '27 planning",place:"H-205"},
+  {id:"m4",club:"gaming",date:"2026-12-23T21:00",title:"Weekly team meet",place:"Gaming Room"},
+  {id:"m5",club:"asec",date:"2026-12-04T20:00",title:"Rewind '27 split-up",place:"Main Ground"},
+  {id:"m6",club:"art",date:"2026-12-08T19:00",title:"Sketch Night prep",place:"Art Room"},
+  {id:"m7",club:"music",date:"2026-12-11T20:30",title:"Unplugged '27 line-up",place:"SH-1"},
+  {id:"m8",club:"gaming",date:"2027-01-06T21:00",title:"Handover planning — UG2 shortlist",place:"Gaming Room"},
+];
+
+/* campus-wide fixtures */
+const FESTS = [
+  {name:"Infinium '26 (tech fest)",from:"2026-10-02",to:"2026-10-04"},
+  {name:"Felicity '27",from:"2027-02-12",to:"2027-02-15"},
+];
+</script>

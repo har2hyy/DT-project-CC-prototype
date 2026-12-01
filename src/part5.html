@@ -1,0 +1,264 @@
+<script>
+/* ============================================================
+   MANAGE VIEWS
+   ============================================================ */
+function vManage(){
+  const q=(DRAFT.mq||"").toLowerCase();
+  const cutoff=new Date(TODAY.getFullYear(),TODAY.getMonth()-4,TODAY.getDate());
+  let mine=myClubEvents();
+  if(MANAGE4M) mine=mine.filter(e=>d(e.start)>=cutoff || !isPast(e));
+  if(q) mine=mine.filter(e=>(e.name+" "+e.code).toLowerCase().includes(q));
+  mine.sort((a,b)=>d(b.start)-d(a.start));
+
+  const tbar = (n,t)=>`<button class="tbar" title="${t}" onclick="toast('${t} &mdash; unchanged by this concept')">${ic(n)}</button>`;
+
+  return `
+  <div class="spread">
+    <h1>Manage Events</h1>
+    <button class="btn" onclick="go('newevent')">+ New Event</button>
+  </div>
+
+  <div class="spread" style="margin:22px 0 10px">
+    <div class="sect" style="margin:0">ALL EVENTS</div>
+    <div class="togg ${MANAGE4M?'on':''}" onclick="MANAGE4M=!MANAGE4M;render()">
+      <span class="tk"></span><span class="sm">Last 4 Months</span></div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden">
+    <div class="row" style="justify-content:flex-end;gap:2px;padding:8px 10px;border-bottom:1px solid var(--line)">
+      ${MDSEARCH?`<div class="srch" style="flex:1;border:0;background:transparent;padding:0 6px">
+        <input placeholder="Search by name or code" value="${esc(DRAFT.mq||"")}"
+          oninput="DRAFT.mq=this.value;renderKeep(this)" id="mq">
+        </div>`:""}
+      ${tbar("grid","Density")}
+      ${tbar("filter","Filter")}
+      ${tbar("down","Download")}
+      <button class="tbar ${MDSEARCH?'on':''}" title="Search" onclick="MDSEARCH=!MDSEARCH;DRAFT.mq='';render()">${ic("search")}</button>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="t">
+      <thead><tr>
+        <th>Event Code</th><th>Name</th><th class="hide-m">Scheduled</th>
+        <th style="text-align:center">Venue</th>
+        <th style="text-align:center">Lessons</th>
+        <th style="text-align:center">Status</th>
+      </tr></thead>
+      <tbody>${mine.length?mine.map(e=>{
+        const l=e.lessons, pastE=isPast(e);
+        const venueOk = e.venue && e.venue!=="TBD" && e.status!=="pending";
+        return `<tr class="clk" onclick="go('manageevent','${e.id}')">
+          <td class="mut xs">${esc(e.code)}</td>
+          <td><b>${esc(e.name)}</b></td>
+          <td class="hide-m mut">${fshort(e.start)}, ${ftime(e.start)}</td>
+          <td style="text-align:center">${venueOk?`<span style="color:var(--green)">&#10003;</span>`:`<span class="mut">&ndash;</span>`}</td>
+          <td style="text-align:center">${ pastE ? (l?`<span style="color:var(--teal)">&#10003;</span> <span class="xs mut">${l.minutes}m</span>`
+               :`<span style="color:var(--red);font-weight:700">Missing</span>`) : `<span class="mut">&ndash;</span>` }</td>
+          <td style="text-align:center">${ pastE?`<span class="chip solid">Completed</span>`
+                : e.status==="approved"?`<span class="chip green">Approved</span>`:`<span class="chip amber">Pending</span>` }</td>
+        </tr>`}).join(""):`<tr><td colspan="6"><div class="empty">No events match.</div></td></tr>`}</tbody>
+    </table></div>
+  </div>
+  ${why(`<b>What changed on this page.</b> One new column: <b>Lessons</b>, beside the existing Venue and Status columns. A completed event without a lessons entry reads <b>Missing</b> &mdash; and under the proposed rule the post-event report can't be submitted without one.`)}
+  `;
+}
+
+function vManageEvent(id){
+  const e=ev(id); if(!e) return `<div class="empty">Not found.</div>`;
+  if(e.club!==me().club) return `<div class="empty">You can only manage ${esc(C(me().club).name)} events. Switch persona from the top right.</div>`;
+  const l=e.lessons;
+  const past=isPast(e);
+  const open=(e.bottlenecks||[]).filter(b=>b.open).length;
+  return `
+  <div class="crumb" onclick="go('manage')">&#8592; Manage Events</div>
+  <div class="spread">
+    <div><h1>${esc(e.name)}</h1><div class="xs mut">#${esc(e.code)} · ${fdate(e.start)} · ${esc(e.venue)}</div></div>
+    <div class="row">
+      ${past && !l ? `<button class="btn" onclick="go('report','${e.id}')">+ Add Report</button>`:""}
+      ${past && l ? `<button class="btn ghost sm" onclick="go('event','${e.id}')">View public page</button>`:""}
+    </div>
+  </div>
+
+  <div class="card" style="margin:16px 0">
+    <div class="grid g3" style="gap:18px">
+      <div><div class="sect" style="margin:0 0 4px">STATUS</div>
+        <div class="sm">${past?"Completed":(e.status==="approved"?"Approved":"Pending approval")}</div></div>
+      <div><div class="sect" style="margin:0 0 4px">BUDGET</div>
+        <div class="sm">${e.budget?("&#8377;"+e.budget.toLocaleString("en-IN")):"None requested"}</div></div>
+      <div><div class="sect" style="margin:0 0 4px">UG2 SHADOW</div>
+        <div class="sm">${e.shadow?esc(P(e.shadow).name):`<span style="color:var(--red)">None named</span>`}</div></div>
+      ${e.handover?`<div><div class="sect" style="margin:0 0 4px">TYPE</div>
+        <div class="sm" style="color:var(--violet)">Junior-led event</div></div>`:""}
+    </div>
+  </div>
+
+  ${e.handover?`
+  <div class="card">
+    <h3>Junior-led event</h3>
+    <div class="grid g2" style="margin-top:12px">
+      <div><div class="sect" style="margin:0 0 5px">JUNIORS LEADING</div>
+        <div class="sm">${(e.juniorsLed||[]).map(j=>esc(P(j).name)+" ("+P(j).year+")").join(", ")}</div></div>
+      <div><div class="sect" style="margin:0 0 5px">SUPERVISING SENIOR</div>
+        <div class="sm">${esc(P(e.supervisor).name)}</div></div>
+    </div>
+    <hr class="d">
+    <div class="sect" style="margin:0 0 6px">JUNIORS OWNED</div>
+    <div class="sm" style="columns:2;column-gap:28px">
+      <div>&#10003;&nbsp; The declaration</div><div>&#10003;&nbsp; The budget</div>
+      <div>&#10003;&nbsp; The team</div><div>&#10003;&nbsp; Event day</div>
+    </div>
+    <div class="help">Not just running the day — the hard parts. The sign-off below is the senior's, not the club's.</div>
+    ${e.signedOff?`
+      <div class="banner green" style="margin-top:14px;">
+        <div class="bt">Signed off as steady — ${fdate(e.signedOffOn)}</div>
+        <div class="sm">${esc(e.signOffNote)} <span class="mut">— ${esc(P(e.supervisor).name)}</span></div>
+      </div>`:`
+      <div style="margin-top:14px">
+        <label class="f">SENIOR SIGN-OFF</label>
+        <textarea class="inp" id="so_note" placeholder="Did they hold it together? One or two lines."></textarea>
+        <div style="margin-top:10px"><button class="btn" onclick="signOff('${e.id}')">Sign off as &ldquo;steady&rdquo;</button></div>
+      </div>`}
+    ${why(`<b>Why this exists.</b> A single handover can't prepare anyone; clubs that cope best keep seniors involved for months. Juniors must own the hard parts, because selection only watches execution.`)}
+  </div>`:""}
+
+  <div class="sect">BOTTLENECKS${open?` &mdash; ${open} OPEN`:""}</div>
+  <div class="sm mut" style="margin:-4px 0 12px">Note a problem while you're planning. Seniors and ex-coordinators can see and answer it — before it becomes a lesson.</div>
+  ${(e.bottlenecks||[]).length?e.bottlenecks.map((b,i)=>bottleneckCard(e,b,i)).join(""):`<div class="empty">No bottlenecks noted.</div>`}
+  <div class="card">
+    <label class="f">NOTE A NEW BOTTLENECK</label>
+    <textarea class="inp" id="nb_text" placeholder="What's blocking you right now?"></textarea>
+    <div class="row" style="margin-top:10px">
+      <div class="pick" id="nb_tags">${TAGS.map((t,i)=>`<button class="${i===0?'on':''}" onclick="pickOne('nb_tags',this)" data-v="${t}">${t}</button>`).join("")}</div>
+      <span style="flex:1"></span>
+      <button class="btn" onclick="addBottleneck('${e.id}')">Post bottleneck</button>
+    </div>
+  </div>
+
+  <div class="sect">LESSONS</div>
+  ${past ? (l ? lessonsBlock(e,{}) : `
+    <div class="banner red">
+      <div class="bt">This event's report is incomplete</div>
+      <div class="sm">The post-event report cannot be submitted without the lessons section. Clubs Council sees this as outstanding.</div>
+      <div style="margin-top:12px"><button class="btn" onclick="go('report','${e.id}')">Fill the lessons section</button></div>
+    </div>`)
+    : `<div class="banner amber"><div class="bt">Lessons open after the event</div>
+       <div class="sm">You'll be asked for them with the post-event report. Until then, use bottlenecks above.</div></div>`}
+  `;
+}
+function pickOne(wrapId,btn){ [...$(wrapId).children].forEach(b=>b.classList.remove("on")); btn.classList.add("on"); }
+function pickVal(wrapId){ const b=[...$(wrapId).children].find(x=>x.classList.contains("on")); return b?b.dataset.v:null; }
+function pickMulti(wrapId){ return [...$(wrapId).children].filter(x=>x.classList.contains("on")).map(x=>x.dataset.v); }
+function toggleMulti(btn){ btn.classList.toggle("on"); }
+
+function addBottleneck(eid){
+  const e=ev(eid); const t=$("nb_text").value.trim();
+  if(!t){ $("nb_text").classList.add("bad"); toast("Describe the problem first"); return; }
+  e.bottlenecks=e.bottlenecks||[];
+  e.bottlenecks.unshift({id:"b"+Date.now(),by:ME,on:new Date().toISOString(),tag:pickVal("nb_tags")||"people",open:true,text:t,comments:[]});
+  toast("Posted — seniors and ex-coordinators can see this");
+  render();
+}
+function signOff(eid){
+  const e=ev(eid); const n=$("so_note").value.trim();
+  if(!n){ $("so_note").classList.add("bad"); toast("Write a line first"); return; }
+  e.signedOff=true; e.signedOffOn=new Date().toISOString(); e.signOffNote=n;
+  toast("Signed off — "+ (e.juniorsLed||[]).map(j=>P(j).name).join(", ") + " marked steady");
+  render();
+}
+
+function vBottlenecks(){
+  const rows=EVENTS.filter(e=>e.club===me().club).flatMap(e=>(e.bottlenecks||[]).map(b=>({e,b})));
+  rows.sort((a,b)=> (b.b.open-a.b.open) || (d(b.b.on)-d(a.b.on)));
+  return `<h1>Bottlenecks</h1>
+  <div class="sm mut" style="margin:4px 0 16px">Problems people hit while planning, and what seniors said back. ${esc(C(me().club).short)} only.</div>
+  ${rows.length?rows.map(r=>`<div style="margin-bottom:4px"><div class="xs mut" style="margin-bottom:6px">
+    on <b style="color:var(--txt2);cursor:pointer" onclick="go('manageevent','${r.e.id}')">${esc(r.e.name)}</b></div>
+    ${bottleneckCard(r.e,r.b)}</div>`).join(""):`<div class="empty">Nothing noted yet.</div>`}
+  ${why(`<b>Why this exists.</b> Only failures prompt reflection, so problems are remembered as stories, not plans. Bottlenecks get written down while they happen, and seniors stay involved past the handover.`)}`;
+}
+
+function vTeamNote(){
+  const n=TEAMNOTES[me().club];
+  return `<h1>How to work well with each person</h1>
+  <div class="sm mut" style="margin:4px 0 16px">${esc(C(me().club).name)} &middot; coordinators only.</div>
+
+  <div class="banner amber" style="margin:14px 0">
+    <div class="bt">Why this is coordinators-only</div>
+    <div class="sm">So people can be candid about how to support their teammates. It never appears to members and never on an event page.
+      The point is to hand on how to work with people, which is the part of the job that otherwise walks out the door each year.</div>
+  </div>
+
+  <div class="card" style="background:rgba(145,158,171,.06)">
+    <div class="sect" style="margin:0 0 8px">WHAT NOT TO WRITE</div>
+    <div class="sm" style="columns:2;column-gap:28px">
+      <div>&#10007;&nbsp; No ratings or rankings</div>
+      <div>&#10007;&nbsp; No judgements of character</div>
+      <div>&#10007;&nbsp; No personal or health details</div>
+      <div>&#10007;&nbsp; Nothing you wouldn't say to them</div>
+    </div>
+    <div class="help" style="margin-top:10px">Write only what helps someone work well with them: what they're great at, how they like to receive tasks, what to pair them with.</div>
+  </div>
+
+  <div class="card">
+    <div class="spread" style="margin-bottom:12px">
+      <h3>${esc(C(me().club).name)}</h3>
+      <span class="xs mut">updated ${fdate(n.updated)} by ${esc(P(n.by).name)}</span>
+    </div>
+    <textarea class="inp" id="tn" style="min-height:320px;font-size:14px;line-height:1.6">${esc(n.text)}</textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" onclick="saveNote()">Save</button>
+      <span class="xs mut">Carries to next year's coordinators automatically.</span>
+    </div>
+  </div>
+  ${why(`<b>Why this exists.</b> People management is the part seniors leave out of a handover.`)}`;
+}
+function saveNote(){ TEAMNOTES[me().club].text=$("tn").value;
+  TEAMNOTES[me().club].updated=new Date().toISOString(); TEAMNOTES[me().club].by=ME;
+  toast("Team note saved — visible to coordinators only"); render(); }
+
+function vMembers(){
+  const ppl=Object.values(PEOPLE).filter(p=>p.club===me().club);
+  return `<h1>Manage Members</h1>
+  <div class="card" style="margin-top:14px;padding:0;overflow-x:auto">
+    <table class="t"><thead><tr><th>Name</th><th>Position</th><th>Year</th><th>Shadowing</th></tr></thead>
+    <tbody>${ppl.map(p=>{
+      const sh=EVENTS.filter(e=>e.shadow===p.id&&!isPast(e));
+      return `<tr><td><b>${esc(p.name)}</b></td><td class="mut">${esc(p.role)}</td><td class="mut">${p.year}</td>
+      <td>${sh.length?sh.map(e=>`<span class="chip teal">${esc(e.name)}</span>`).join(" "):`<span class="mut xs">—</span>`}</td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
+function vDocs(){
+  return `<h1>Important Docs</h1>
+  <div class="empty" style="margin-top:20px">This page exists on the real Clubs Council site and is unchanged by this concept.<br>
+  Not mocked up &mdash; the prototype only covers what's new.</div>`;
+}
+function vStub(title){
+  return `<h1>${esc(title)}</h1>
+  <div class="empty" style="margin-top:20px">This page exists on the real Clubs Council site and is unchanged by this concept.<br>
+  Not mocked up — the prototype only covers what's new.</div>`;
+}
+
+function vAbout(){
+  return `<h1>About this prototype</h1>
+  <div class="card" style="margin-top:14px">
+    <p><b>What this is.</b> A clickable mock of four proposed features for the Clubs Council site, built for a design-thinking
+    course project at IIIT Hyderabad: <i>Institutional Memory &amp; Knowledge Transfer for Student Bodies</i>.
+    Team: Harshil Soni, Aditya Pandya, Shrut Viroja.</p>
+    <p><b>What this is not.</b> It is not the Clubs Council site and it is not connected to it. Clubs Council owns that site.
+    All data here is sample data; every person named is fictional. Clubs and events are real, the details around them are invented.</p>
+  </div>
+  <div class="sect">THE FOUR FEATURES</div>
+  <div class="card"><h3>A · Club calendar</h3>
+    <p class="sm mut">Past events as the door into their lessons, upcoming declarations so clashes are visible, and club-only internal meetings.</p></div>
+  <div class="card"><h3>B · Lessons section on every event</h3>
+    <p class="sm mut">Required in the post-event report, under 10 minutes: what worked, what broke (tagged), what we'd do differently, who to call.
+    Plus bottlenecks seniors can answer during planning, a club-only note on how to work with each person, a read-back when a recurring event is declared, a common-failures panel drawn from every club, and a &ldquo;did it hold?&rdquo; check afterwards.</p></div>
+  <div class="card"><h3>C · Junior-led events</h3>
+    <p class="sm mut">A new event type: juniors lead and own the declaration, budget and team; one named senior supervises and signs them off. Called &ldquo;handover events&rdquo; in the report — renamed here after testing, because four of five testers asked what &ldquo;handover&rdquo; meant.</p></div>
+  <div class="card"><h3>D · Mandatory shadow role</h3>
+    <p class="sm mut">A required field on every declaration naming one UG2 shadow and the tasks they shadow. The shadow writes one line in the lessons.</p></div>
+  <div class="sect">DELIBERATELY NOT HERE</div>
+  <div class="card"><p class="sm mut">Budget dashboards, approval tracking, a Clubs Council knowledge base, and anything that monitors or scores juniors.
+  Those directions were set aside during Define. Everything here stays organised around events and handovers.</p></div>`;
+}
+</script>
