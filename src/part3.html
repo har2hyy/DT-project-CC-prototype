@@ -68,7 +68,6 @@ function openPersona(){
 function setMe(id){ ME=id; closeModal(); toast("Now viewing as "+PEOPLE[id].name); render(); }
 
 /* ---------------- tester task panel ----------------
-   The task cards as read aloud in the 2 Dec 2026 session.
    "start" sets the persona the card assumes and returns to the
    site home, so each task begins from the same place and the
    panel never gives away where the answer lives.
@@ -115,7 +114,7 @@ function fms(ms){ const sec=Math.floor(ms/1000); return Math.floor(sec/60)+":"+S
 function drawTP(){
   $("tpbody").innerHTML =
     `<div class="tk" style="background:rgba(145,158,171,.06)">
-       <div class="tx xs mut">Task cards from the 2 Dec session. <b>start</b> sets the persona the card assumes
+       <div class="tx xs mut"><b>start</b> sets the persona the card assumes
          and returns to the home page, so every task begins from the same screen.
          <span style="color:var(--teal);cursor:pointer;font-weight:700" onclick="treset()">Clear timers</span></div>
      </div>` +
