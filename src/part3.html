@@ -67,13 +67,27 @@ function openPersona(){
 }
 function setMe(id){ ME=id; closeModal(); toast("Now viewing as "+PEOPLE[id].name); render(); }
 
-/* ---------------- tester task panel ---------------- */
+/* ---------------- tester task panel ----------------
+   The task cards as read aloud in the 2 Dec 2026 session.
+   "start" sets the persona the card assumes and returns to the
+   site home, so each task begins from the same place and the
+   panel never gives away where the answer lives.
+   --------------------------------------------------- */
 const TASKS = [
-  {id:1,t:"Find what broke at last year's <b>Insert Token</b> and what the team said to do differently.",target:"10 min",jump:()=>go("lessons")},
-  {id:2,t:"Declare a <b>recurring event</b> — turn on the Recurring switch, pick the previous edition, read the read-back.",target:"—",jump:()=>go("newevent")},
-  {id:3,t:"Fill in the <b>lessons section</b> for a past event.",target:"10 min",jump:()=>go("report","req26")},
-  {id:4,t:"Set up a <b>junior-led event</b> with a shadow and a supervising senior.",target:"—",jump:()=>go("newevent")},
-  {id:5,t:"As a senior, <b>comment on a junior's bottleneck</b>.",target:"—",jump:()=>{ if(ME!=="kabir"&&ME!=="riya"){setMe("kabir");} go("manageevent","coop27"); }},
+  {id:"1", persona:"riya", target:"\u226410 min",
+   t:`&ldquo;Find what went wrong at last year's <b>Insert Token</b>, and what that team said to do differently next time.&rdquo;`},
+  {id:"2", persona:"riya",
+   t:`&ldquo;Your club is running a <b>recurring event (Insert Token)</b> again. Declare it on the site.&rdquo;`},
+  {id:"2b", prompt:true,
+   t:`Without looking, ask: &ldquo;<b>What's one thing that went wrong last time?</b>&rdquo; Note their answer.`},
+  {id:"3", persona:"riya", target:"\u226410 min",
+   t:`&ldquo;<b>Requiem</b> happened last month. Fill in what the club learned from it.&rdquo;`},
+  {id:"4", persona:"riya",
+   t:`&ldquo;Set up a small event that <b>juniors will run</b>, with someone shadowing and a senior supervising.&rdquo;`},
+  {id:"5", persona:"kabir",
+   t:`(Switch to Kabir) &ldquo;A <b>junior is stuck</b> on something. Find it and reply.&rdquo;`},
+  {id:"6", persona:"riya", optional:true,
+   t:`Optional, for the calendar: &ldquo;Find a <b>February weekend</b> when no other club has an event planned.&rdquo;`},
 ];
 let TSTATE = TASKS.map(t=>({id:t.id,running:false,ms:0,done:false,t0:0}));
 let TPMIN = true;
@@ -87,24 +101,49 @@ function tstart(i){ const s=TSTATE[i];
   drawTP(); }
 function tdone(i){ const s=TSTATE[i]; if(s.running){s.ms+=Date.now()-s.t0;s.running=false;}
   s.done=!s.done; drawTP(); }
+/* begin a task: set the persona the card assumes, reset to the site home, start timing */
+function tbegin(i){
+  const t=TASKS[i], s=TSTATE[i];
+  if(t.persona && ME!==t.persona) ME=t.persona;
+  s.ms=0; s.t0=Date.now(); s.running=true; s.done=false;
+  TSTATE.forEach((x,j)=>{ if(j!==i&&x.running){x.ms+=Date.now()-x.t0;x.running=false;} });
+  go("home");
+  toast("Task "+t.id+" \u2014 you are "+me().name+", "+C(me().club).short);
+}
+function treset(){ TSTATE=TASKS.map(t=>({id:t.id,running:false,ms:0,done:false,t0:0})); drawTP(); toast("Timers cleared"); }
 function fms(ms){ const sec=Math.floor(ms/1000); return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); }
 function drawTP(){
-  $("tpbody").innerHTML = TASKS.map((t,i)=>{ const s=TSTATE[i];
+  $("tpbody").innerHTML =
+    `<div class="tk" style="background:rgba(145,158,171,.06)">
+       <div class="tx xs mut">Task cards from the 2 Dec session. <b>start</b> sets the persona the card assumes
+         and returns to the home page, so every task begins from the same screen.
+         <span style="color:var(--teal);cursor:pointer;font-weight:700" onclick="treset()">Clear timers</span></div>
+     </div>` +
+    TASKS.map((t,i)=>{ const s=TSTATE[i];
     const live = s.ms + (s.running?Date.now()-s.t0:0);
+    if(t.prompt) return `<div class="tk ${s.done?'done':''}">
+      <div class="n">${s.done?"&#10003;":t.id}</div>
+      <div class="tx">${t.t}
+        <div class="row" style="gap:6px;margin-top:6px">
+          <span class="xs mut">facilitator prompt \u2014 not on screen</span>
+          <span style="flex:1"></span>
+          <button onclick="tdone(${i})">${s.done?"undo":"asked"}</button>
+        </div></div></div>`;
     return `<div class="tk ${s.done?'done':''}">
       <div class="n">${s.done?"&#10003;":t.id}</div>
       <div class="tx">${t.t}
         <div class="row" style="gap:6px;margin-top:6px">
           <span class="tm">${fms(live)}</span>
-          ${t.target!=="—"?`<span class="xs mut">target ${t.target}</span>`:""}
+          ${t.target?`<span class="xs mut">target ${t.target}</span>`:""}
+          ${t.optional?`<span class="xs mut">optional</span>`:""}
           <span style="flex:1"></span>
           <button onclick="tstart(${i})">${s.running?"&#10073;&#10073;":"&#9654;"}</button>
           <button onclick="tdone(${i})">${s.done?"undo":"done"}</button>
-          <button class="go" onclick="TASKS[${i}].jump()">go</button>
+          <button class="go" onclick="tbegin(${i})">start</button>
         </div>
       </div>
     </div>`;}).join("");
-  $("tpdone").textContent = TSTATE.filter(s=>s.done).length+"/5";
+  $("tpdone").textContent = TSTATE.filter(s=>s.done).length+"/"+TASKS.length;
 }
 setInterval(()=>{ if(TSTATE.some(s=>s.running)) drawTP(); },1000);
 
